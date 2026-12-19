@@ -42,7 +42,7 @@ def test_valid_json_and_real_config(monkeypatch):
     c, fakes = make_client(monkeypatch, [GOOD])
     out = asyncio.run(c.generate_json(["prompt"], Analysis))
     assert out.risk_level == "high"
-    cfg = fakes["k1"].calls[0]["config"]          # a real types.GenerateContentConfig
+    cfg = fakes["k1"].calls[0]["config"]  # a real types.GenerateContentConfig
     assert cfg.response_mime_type == "application/json"
     assert "$ref" not in str(cfg.response_json_schema)
     assert cfg.thinking_config.thinking_budget == 0
@@ -67,7 +67,7 @@ def test_network_error_trips_breaker(monkeypatch):
     c, fakes = make_client(monkeypatch, [ConnectionError("offline"), GOOD])
     with pytest.raises(LLMError):
         asyncio.run(c.generate_json(["p"], Analysis))
-    assert not c.available                         # cooling down: next calls skip the network
+    assert not c.available  # cooling down: next calls skip the network
     with pytest.raises(LLMError):
         asyncio.run(c.generate_json(["p"], Analysis))
     assert len(fakes["k1"].calls) == 1
@@ -82,7 +82,7 @@ def test_thinking_config_rejected_is_dropped(monkeypatch):
     assert fakes["k1"].calls[0]["config"].thinking_config is not None
     assert fakes["k1"].calls[1]["config"].thinking_config is None
     asyncio.run(c.generate_json(["p"], Analysis))
-    assert fakes["k1"].calls[2]["config"].thinking_config is None   # remembered
+    assert fakes["k1"].calls[2]["config"].thinking_config is None  # remembered
 
 
 def test_503_retried_once(monkeypatch):
@@ -92,7 +92,7 @@ def test_503_retried_once(monkeypatch):
     c, _ = make_client(monkeypatch, [busy, busy])
     with pytest.raises(LLMError):
         asyncio.run(c.generate_json(["p"], Analysis))
-    assert c.available          # overload is not an outage: no circuit-breaker trip
+    assert c.available  # overload is not an outage: no circuit-breaker trip
 
 
 def test_model_chain_falls_through_on_overload(monkeypatch):
@@ -106,7 +106,7 @@ def test_model_chain_stops_on_network_error(monkeypatch):
     c, fakes = make_client(monkeypatch, [ConnectionError("offline"), GOOD], models=("lite", "flash"))
     with pytest.raises(LLMError):
         asyncio.run(c.generate_json(["p"], Analysis))
-    assert len(fakes["k1"].calls) == 1   # offline: don't waste time on the next model
+    assert len(fakes["k1"].calls) == 1  # offline: don't waste time on the next model
 
 
 def test_thinking_drop_is_per_model(monkeypatch):
@@ -115,3 +115,16 @@ def test_thinking_drop_is_per_model(monkeypatch):
     asyncio.run(c.generate_json(["p"], Analysis))
     assert c._no_thinking == {"lite"}
     assert c._config(model="flash", system=None, schema=None, temperature=0).thinking_config is not None
+
+
+def test_single_timeout_does_not_trip_breaker(monkeypatch):
+    c, fakes = make_client(monkeypatch, [TimeoutError(), GOOD, TimeoutError(), TimeoutError()])
+    with pytest.raises(LLMError):
+        asyncio.run(c.generate_json(["p"], Analysis))
+    assert c.available and c.state == "ok"  # one slow answer: others keep using Gemini
+    assert asyncio.run(c.generate_json(["p"], Analysis)).risk_level == "high"
+    assert c.last_ok_at is not None
+    for _ in range(2):  # success reset the counter: needs 2 more in a row
+        with pytest.raises(LLMError):
+            asyncio.run(c.generate_json(["p"], Analysis))
+    assert not c.available and c.state == "cooling_down"

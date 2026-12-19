@@ -1,9 +1,16 @@
 """SQLite via aiosqlite. One shared connection per process (aiosqlite serializes
-calls on its own thread), WAL mode so scripts can run while the server is up."""
+calls on its own thread), WAL mode so scripts can run while the server is up.
+
+Writes go through `transaction()`: requests share the connection, so without it two
+requests' statements could interleave between awaits and one could commit (or roll
+back) the other's half-done work."""
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 
 import aiosqlite
@@ -79,10 +86,11 @@ CREATE TABLE IF NOT EXISTS admin_tokens (
 """
 
 _conn: aiosqlite.Connection | None = None
+_write_lock = asyncio.Lock()
 
 
 def utcnow() -> str:
-    return datetime.now(timezone.utc).replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(UTC).replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 async def connect(path: Path) -> aiosqlite.Connection:
@@ -91,6 +99,7 @@ async def connect(path: Path) -> aiosqlite.Connection:
     conn.row_factory = aiosqlite.Row
     await conn.execute("PRAGMA journal_mode=WAL")
     await conn.execute("PRAGMA foreign_keys=ON")
+    await conn.execute("PRAGMA busy_timeout=5000")  # wait for a script (seed.py) instead of failing
     await conn.executescript(SCHEMA)
     await _migrate(conn)
     await conn.commit()
@@ -118,6 +127,19 @@ async def close_db() -> None:
     if _conn is not None:
         await _conn.close()
         _conn = None
+
+
+@asynccontextmanager
+async def transaction() -> AsyncIterator[aiosqlite.Connection]:
+    """One write unit: exclusive, committed on success, rolled back on any error."""
+    db = get_db()
+    async with _write_lock:
+        try:
+            yield db
+        except BaseException:
+            await db.rollback()
+            raise
+        await db.commit()
 
 
 def get_db() -> aiosqlite.Connection:

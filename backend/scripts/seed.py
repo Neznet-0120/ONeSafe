@@ -20,26 +20,26 @@ import asyncio
 import json
 import random
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.config import settings  # noqa: E402
-from app.db import close_db, init_db, vec_to_blob  # noqa: E402
-from app.services import analyzer  # noqa: E402
-from app.services.extractor import extract, mask_cards  # noqa: E402
-from app.services.hashing import keyed_hash, make_card, make_phone, make_username_or_url  # noqa: E402
-from app.services.legal import legal_index  # noqa: E402
-from app.services.llm import LLMError, llm  # noqa: E402
-from app.services.matcher import identifier_info  # noqa: E402
+from app.config import settings
+from app.db import close_db, init_db, vec_to_blob
+from app.services import analyzer
+from app.services.extractor import extract, mask_cards
+from app.services.hashing import keyed_hash, make_card, make_phone, make_username_or_url
+from app.services.legal import legal_index
+from app.services.llm import LLMError, llm
+from app.services.matcher import identifier_info
 
 DEMO_PHONE = "+992901234567"
 DEMO_PHONE_REPORTS = 3
 
 
 def ts(days_ago: float, rnd: random.Random) -> str:
-    t = datetime.now(timezone.utc) - timedelta(days=days_ago, hours=rnd.uniform(0, 10), minutes=rnd.uniform(0, 59))
+    t = datetime.now(UTC) - timedelta(days=days_ago, hours=rnd.uniform(0, 10), minutes=rnd.uniform(0, 59))
     return t.replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -69,41 +69,57 @@ async def main(embed: bool, demo_checks: bool) -> None:
         print("No GEMINI_API_KEY — seeding without embeddings (lexical matching still works).")
 
     n_ids = 0
-    for n, (ad, vec) in enumerate(zip(scams, vectors)):
+    for n, (ad, vec) in enumerate(zip(scams, vectors, strict=True)):
         # Every seed report counts as a separate reporter (no ip_hash: not subject to the daily IP cap).
         cur = await db.execute(
-            """INSERT INTO reports (created_at, check_id, scheme_type, country, channel, ad_text, embedding, lang, seeded,
-                                    reporter_hash)
+            """INSERT INTO reports (created_at, check_id, scheme_type, country, channel, ad_text, embedding, lang,
+                                    seeded, reporter_hash)
                VALUES (?, NULL, ?, ?, ?, ?, ?, ?, 1, ?)""",
-            (ts(ad.get("days_ago", 0), rnd), ad.get("scheme_type") or "other", ad.get("country"),
-             ad.get("channel") or "other", mask_cards(ad["text"]), vec_to_blob(vec), ad.get("lang"),
-             keyed_hash("reporter", f"seed:{n}")))
+            (
+                ts(ad.get("days_ago", 0), rnd),
+                ad.get("scheme_type") or "other",
+                ad.get("country"),
+                ad.get("channel") or "other",
+                mask_cards(ad["text"]),
+                vec_to_blob(vec),
+                ad.get("lang"),
+                keyed_hash("reporter", f"seed:{n}"),
+            ),
+        )
         rid = cur.lastrowid
         idents = {}
-        for raw, maker in ((ad.get("phone"), make_phone), (ad.get("card"), make_card),
-                           (ad.get("username_or_url"), make_username_or_url)):
+        for raw, maker in (
+            (ad.get("phone"), make_phone),
+            (ad.get("card"), make_card),
+            (ad.get("username_or_url"), make_username_or_url),
+        ):
             if raw and (i := maker(raw)):
                 idents[i.value_hash] = i
         for i in extract(ad["text"]):
             idents.setdefault(i.value_hash, i)
-        await db.executemany("INSERT INTO identifiers (report_id, kind, value_hash, display) VALUES (?,?,?,?)",
-                             [(rid, i.kind, i.value_hash, i.display) for i in idents.values()])
+        await db.executemany(
+            "INSERT INTO identifiers (report_id, kind, value_hash, display) VALUES (?,?,?,?)",
+            [(rid, i.kind, i.value_hash, i.display) for i in idents.values()],
+        )
         n_ids += len(idents)
     await db.commit()
     print(f"Seeded {len(scams)} reports with {n_ids} identifiers.")
     count, _, _ = await identifier_info(make_phone(DEMO_PHONE))
-    mark = "OK" if count == DEMO_PHONE_REPORTS else "WARNING: expected %d" % DEMO_PHONE_REPORTS
+    mark = "OK" if count == DEMO_PHONE_REPORTS else f"WARNING: expected {DEMO_PHONE_REPORTS}"
     print(f"Demo number {make_phone(DEMO_PHONE).display}: {count} complaints from distinct reporters ({mark}).")
 
     if demo_checks:
         for ad in ads:
-            r = await analyzer.analyze(ad["text"], None, None, None, ad.get("lang", "ru"), use_matches=False,
-                                       use_llm=False)
+            r = await analyzer.analyze(
+                ad["text"], None, None, None, ad.get("lang", "ru"), use_matches=False, use_llm=False
+            )
             created = ts(rnd.uniform(0, 13.5), rnd)
             cur = await db.execute(
-                """INSERT INTO checks (created_at, source, lang, input_text, risk_level, result_json, identifiers_json, fallback)
+                """INSERT INTO checks (created_at, source, lang, input_text, risk_level, result_json,
+                                      identifiers_json, fallback)
                    VALUES (?, 'seed', ?, ?, ?, '{}', '[]', 1)""",
-                (created, ad.get("lang", "ru"), mask_cards(ad["text"]), r.analysis.risk_level))
+                (created, ad.get("lang", "ru"), mask_cards(ad["text"]), r.analysis.risk_level),
+            )
             res = analyzer.build_result(cur.lastrowid, created, ad.get("lang", "ru"), r)
             await db.execute("UPDATE checks SET result_json = ? WHERE id = ?", (res.model_dump_json(), cur.lastrowid))
         await db.commit()

@@ -1,24 +1,26 @@
 """Unit tests: extraction, hashing, fallback rules, legal splitting, schema inlining."""
 
+from app.schemas import Analysis
 from app.services import fallback
 from app.services.extractor import extract, mask_cards
 from app.services.hashing import classify, make_phone, make_url
 from app.services.llm import inline_schema
-from app.schemas import Analysis
 
 
 def test_extract_mixed_text():
-    t = ("Звоните +992 90 123 45 67 или 8 (916) 555-12-34, карта 8600-1234-5678-1234, "
-         "@Work_Moscow, t.me/rabota_rf, email a.b@mail.ru, сайт https://www.korea-jobs.site/apply/ 150 000 руб")
+    t = (
+        "Звоните +992 90 123 45 67 или 8 (916) 555-12-34, карта 8600-1234-5678-1234, "
+        "@Work_Moscow, t.me/rabota_rf, email a.b@mail.ru, сайт https://www.korea-jobs.site/apply/ 150 000 руб"
+    )
     got = {(i.kind, i.display) for i in extract(t)}
     assert ("phone", "+992 ••• 45 67") in got
     assert ("phone", "+7 ••• 12 34") in got
     assert ("card", "•••• 1234") in got
     assert ("username", "@work_moscow") in got
-    assert ("username", "@rabota_rf") in got                  # t.me link == @username
+    assert ("username", "@rabota_rf") in got  # t.me link == @username
     assert ("url", "korea-jobs.site/apply") in got
-    assert not any("mail.ru" in d for _, d in got)             # e-mail is not a link
-    assert len([k for k, _ in got if k == "phone"]) == 2       # "150 000" is not a phone
+    assert not any("mail.ru" in d for _, d in got)  # e-mail is not a link
+    assert len([k for k, _ in got if k == "phone"]) == 2  # "150 000" is not a phone
 
 
 def test_mask_cards():
@@ -43,8 +45,10 @@ def test_classify():
 def test_fallback_levels():
     assert fallback.analyze("Работа в Москве, предоплата 3000 сомони на карту, срочно!", "ru").risk_level == "high"
     assert fallback.analyze("Работа в Казани, срочно нужны грузчики на склад, звоните", "ru").risk_level == "medium"
-    legit = ("ООО «СтройИнвест» (ИНН 7701234567) приглашает монтажников. Зарплата 85 000 руб., "
-             "трудовой договор до выезда, агентство с лицензией № 0123.")
+    legit = (
+        "ООО «СтройИнвест» (ИНН 7701234567) приглашает монтажников. Зарплата 85 000 руб., "
+        "трудовой договор до выезда, агентство с лицензией № 0123."
+    )
     assert fallback.analyze(legit, "ru").risk_level == "low"
     assert fallback.analyze("привет", "ru").risk_level == "unknown"
 
@@ -60,8 +64,11 @@ def test_fallback_tajik_and_english():
 
 
 def test_fallback_legal_refs_only_for_grounded_flags():
-    a = fallback.analyze("Работа в Москве, предоплата на карту, без лицензии, через знакомых", "ru",
-                         legal_label=lambda art, lang: f"ст. {art}")
+    a = fallback.analyze(
+        "Работа в Москве, предоплата на карту, без лицензии, через знакомых",
+        "ru",
+        legal_label=lambda art, lang: f"ст. {art}",
+    )
     refs = {f.code: f.legal_ref for f in a.red_flags}
     assert refs["no_license"] == "ст. 1"
     assert refs["prepayment"] is None
@@ -70,8 +77,7 @@ def test_fallback_legal_refs_only_for_grounded_flags():
 def test_split_articles_sequential_only():
     from scripts.load_legal import split_articles
 
-    text = ("Моддаи 1. Мафҳумҳо матн. Моддаи 2. Ҳуқуқ тибқи моддаи 17-и Қонун ва Моддаи 17. дар матн. "
-            "Моддаи 3. Охир.")
+    text = "Моддаи 1. Мафҳумҳо матн. Моддаи 2. Ҳуқуқ тибқи моддаи 17-и Қонун ва Моддаи 17. дар матн. Моддаи 3. Охир."
     arts = [a for a, _ in split_articles(text)]
     assert arts == ["1", "2", "3"]
 

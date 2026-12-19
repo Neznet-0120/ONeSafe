@@ -1,14 +1,13 @@
-fastapi>=0.115
-uvicorn[standard]>=0.30
-pydantic>=2.7
-python-multipart>=0.0.9
-aiosqlite>=0.20
-google-genai>=1.20
-numpy>=1.26
-python-docx>=1.1
-pypdf>=4.0
-python-dotenv>=1.0
-# tests
-httpx>=0.27
-pytest>=8.0
-pytest-asyncio>=0.23
+# Runtime dependencies, pinned to the versions the test suite passes with (Python 3.14).
+# Upgrade deliberately: change a pin, run `pytest`, commit.
+fastapi==0.168.3
+uvicorn[standard]==0.58.0
+pydantic==2.14.4
+python-multipart==0.0.37
+aiosqlite==0.22.1
+google-genai==3.12.0
+numpy==2.5.5
+python-docx==1.2.0
+pypdf==7.4.1
+python-dotenv==1.2.4
+httpx==0.29.0

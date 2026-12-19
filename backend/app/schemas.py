@@ -13,9 +13,18 @@ from pydantic import BaseModel, ConfigDict, Field
 Lang = Literal["tg", "ru", "en"]
 RiskLevel = Literal["low", "medium", "high", "unknown"]
 FlagCode = Literal[
-    "prepayment", "no_company", "no_contract", "high_salary", "urgency",
-    "passport_request", "messenger_only", "refund_promise", "no_license",
-    "bypass_official_channel", "paid_info", "other",
+    "prepayment",
+    "no_company",
+    "no_contract",
+    "high_salary",
+    "urgency",
+    "passport_request",
+    "messenger_only",
+    "refund_promise",
+    "no_license",
+    "bypass_official_channel",
+    "paid_info",
+    "other",
 ]
 SchemeType = Literal["prepayment", "fake_visa", "fake_agency", "no_contract", "other"]
 Channel = Literal["telegram", "whatsapp", "imo", "sms", "email", "other"]
@@ -28,6 +37,7 @@ CHANNELS: tuple[str, ...] = Channel.__args__  # type: ignore[attr-defined]
 
 # ---------------------------------------------------------------- LLM output (5.2)
 
+
 class RedFlag(BaseModel):
     code: FlagCode
     title: str
@@ -38,6 +48,7 @@ class RedFlag(BaseModel):
 
 class Analysis(BaseModel):
     """What the model must return (structured output). Not exposed directly."""
+
     risk_level: RiskLevel
     summary: str
     red_flags: list[RedFlag]
@@ -49,6 +60,7 @@ class Analysis(BaseModel):
 
 
 # ---------------------------------------------------------------- 4.1 check
+
 
 class SimilarReport(BaseModel):
     report_id: int
@@ -77,7 +89,7 @@ class ExtractedIdentifier(BaseModel):
     value: str | None = Field(
         default=None,
         description="Normalized value for prefilling the report form (phone/username/url). "
-                    "Always null for cards: card numbers are never returned or stored.",
+        "Always null for cards: card numbers are never returned or stored.",
     )
 
 
@@ -91,6 +103,7 @@ class LegalSource(BaseModel):
 
 class ReportPrefill(BaseModel):
     """Everything the 'Report fraud' form can be prefilled with from this check."""
+
     check_id: int
     scheme_type: SchemeType | None = None
     country: str | None = None
@@ -121,6 +134,7 @@ class CheckResult(BaseModel):
 
 # ---------------------------------------------------------------- 4.4 reports
 
+
 class ReportCreate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -145,6 +159,7 @@ class ReportCreated(BaseModel):
 
 # ---------------------------------------------------------------- 4.5 identifier
 
+
 class IdentifierInfo(BaseModel):
     kind: IdentifierKind
     display: str
@@ -157,6 +172,7 @@ class IdentifierInfo(BaseModel):
 
 
 # ---------------------------------------------------------------- 4.6–4.8 simulator
+
 
 class SimScenario(BaseModel):
     id: str
@@ -215,12 +231,15 @@ class SimTurn(BaseModel):
 
 # ---------------------------------------------------------------- 4.9 countries
 
+
 class CountrySummary(BaseModel):
     code: str
     name: str
     flag: str
     has_agreement: bool
-    official_recruitment: bool | None = Field(description="true = organized/official recruitment confirmed by the agreement; null = not specified")
+    official_recruitment: bool | None = Field(
+        description="true = organized/official recruitment confirmed by the agreement; null = not specified"
+    )
     agreements: list[str]
     has_details: bool
 
@@ -252,6 +271,7 @@ class CountryDetail(BaseModel):
 
 
 # ---------------------------------------------------------------- 4.10 admin
+
 
 class AdminLogin(BaseModel):
     password: str = Field(min_length=1, max_length=200)
@@ -304,5 +324,11 @@ class AdminStats(BaseModel):
 
 
 class Health(BaseModel):
-    ok: bool
+    ok: bool  # database answers and the legal base is loaded
     llm_enabled: bool
+    db: bool = True
+    legal_chunks: int = 0
+    reports_indexed: int = 0
+    llm_state: Literal["ok", "cooling_down", "disabled"] = "disabled"
+    llm_models: list[str] = []
+    last_llm_ok_at: str | None = None

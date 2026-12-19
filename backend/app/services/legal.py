@@ -58,8 +58,11 @@ class LegalIndex:
 
     async def load(self) -> None:
         self.load_manifest()
-        rows = await (await get_db().execute(
-            "SELECT id, doc_key, doc_title, country, article, lang, text, embedding FROM legal_chunks")).fetchall()
+        rows = await (
+            await get_db().execute(
+                "SELECT id, doc_key, doc_title, country, article, lang, text, embedding FROM legal_chunks"
+            )
+        ).fetchall()
         self.chunks = {}
         self.lexical = LexicalIndex()
         sem = []
@@ -93,8 +96,13 @@ class LegalIndex:
 
     def to_source(self, chunk: Chunk, lang: str) -> LegalSource:
         snippet = re.sub(r"\s+", " ", chunk.text).strip()
-        return LegalSource(ref=self.label(chunk, lang), doc_title=self.doc_title(chunk, lang), article=chunk.article,
-                           country=chunk.country, snippet=snippet[:300] + ("…" if len(snippet) > 300 else ""))
+        return LegalSource(
+            ref=self.label(chunk, lang),
+            doc_title=self.doc_title(chunk, lang),
+            article=chunk.article,
+            country=chunk.country,
+            snippet=snippet[:300] + ("…" if len(snippet) > 300 else ""),
+        )
 
     # ------------------------------------------------------------ retrieval
     def _law_lang(self, lang: str) -> str:
@@ -104,8 +112,7 @@ class LegalIndex:
         law_lang = self._law_lang(lang)
         out: list[Chunk] = []
         for art in CORE_LAW_ARTICLES:
-            cands = [c for c in self.chunks.values()
-                     if c.doc_key == "law" and c.article == art and c.lang == law_lang]
+            cands = [c for c in self.chunks.values() if c.doc_key == "law" and c.article == art and c.lang == law_lang]
             if art == "1":
                 cands = [c for c in cands if any(h in c.text.lower() for h in AGENCY_HINTS)] or cands[:1]
             out.extend(cands[:1])
@@ -119,14 +126,14 @@ class LegalIndex:
             return []
         if embedding is not None:
             ids = {c.id for c in cands}
-            ranked = [cid for cid, _ in self.semantic.search(embedding, k=len(self.semantic))
-                      if cid in ids]
+            ranked = [cid for cid, _ in self.semantic.search(embedding, k=len(self.semantic)) if cid in ids]
             if ranked:
                 return [self.chunks[i] for i in ranked[:limit]]
         return cands[:limit]
 
-    def search(self, text: str, embedding: np.ndarray | None, lang: str, *, country: str | None = None,
-               k: int = 3) -> list[Chunk]:
+    def search(
+        self, text: str, embedding: np.ndarray | None, lang: str, *, country: str | None = None, k: int = 3
+    ) -> list[Chunk]:
         """Top-k semantic (or lexical) hits + core law articles + country agreement. Deduplicated, max 6."""
         picked: list[Chunk] = []
         seen: set[int] = set()
@@ -159,7 +166,7 @@ class LegalIndex:
             return None
         norm = _norm(ref)
         for c in allowed:
-            if _norm(self.label(c, lang)) == norm or any(_norm(self.label(c, l)) == norm for l in ("ru", "tg", "en")):
+            if _norm(self.label(c, lang)) == norm or any(_norm(self.label(c, lg)) == norm for lg in ("ru", "tg", "en")):
                 return self.label(c, lang)
         nums = re.findall(r"\d+", ref)
         if not nums:

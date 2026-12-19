@@ -103,8 +103,15 @@ class ApiError(Exception):
     (e.g. code=bad_request, message_key=empty_input).
     """
 
-    def __init__(self, status: int, code: str, message: str | None = None, *, lang: str | None = None,
-                 message_key: str | None = None):
+    def __init__(
+        self,
+        status: int,
+        code: str,
+        message: str | None = None,
+        *,
+        lang: str | None = None,
+        message_key: str | None = None,
+    ):
         super().__init__(code)
         self.status = status
         self.code = code

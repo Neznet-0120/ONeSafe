@@ -40,9 +40,11 @@ class Settings:
     LLM_MODEL: str = field(default_factory=lambda: _env("LLM_MODEL", "gemini-2.5-flash"))
     # Comma-separated fallback chain, tried in order (e.g. "gemini-3.5-flash-lite,gemini-2.5-flash").
     # Empty = just LLM_MODEL.
-    LLM_MODELS: list[str] = field(default_factory=lambda: [
-        m.strip() for m in (_env("LLM_MODELS") or _env("LLM_MODEL", "gemini-2.5-flash")).split(",") if m.strip()
-    ])
+    LLM_MODELS: list[str] = field(
+        default_factory=lambda: [
+            m.strip() for m in (_env("LLM_MODELS") or _env("LLM_MODEL", "gemini-2.5-flash")).split(",") if m.strip()
+        ]
+    )
     # How long an identical check reuses the previous analysis (keeps a demo stable).
     LLM_CACHE_TTL_MIN: int = field(default_factory=lambda: int(_env("LLM_CACHE_TTL_MIN", "30")))
     EMBED_MODEL: str = field(default_factory=lambda: _env("EMBED_MODEL", "gemini-embedding-001"))
@@ -66,7 +68,9 @@ class Settings:
 
     FRONTEND_DIR: Path = field(default_factory=lambda: _path(_env("FRONTEND_DIR", "../frontend")))
     CORS_ORIGINS: list[str] = field(
-        default_factory=lambda: [o.strip() for o in _env("CORS_ORIGINS", "http://localhost:5500").split(",") if o.strip()]
+        default_factory=lambda: [
+            o.strip() for o in _env("CORS_ORIGINS", "http://localhost:5500").split(",") if o.strip()
+        ]
     )
 
     # Distinct reporters (device or IP) on one identifier needed for "high"; fewer -> "medium".
@@ -94,6 +98,15 @@ class Settings:
     def __post_init__(self) -> None:
         if not self.BOT_API_KEY:
             self.BOT_API_KEY = hmac.new(self.HASH_SALT.encode(), b"onesafe-bot-api", hashlib.sha256).hexdigest()
+
+    def insecure_defaults(self) -> list[str]:
+        """Secrets still at their example values (logged at startup; never exposed over HTTP)."""
+        out = []
+        if self.ADMIN_PASSWORD in ("", "change-me"):
+            out.append("ADMIN_PASSWORD")
+        if self.HASH_SALT in ("", "dev-salt-change-me", "random-long-string"):
+            out.append("HASH_SALT")
+        return out
 
     @property
     def llm_enabled(self) -> bool:

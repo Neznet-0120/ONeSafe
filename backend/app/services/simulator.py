@@ -16,7 +16,7 @@ from functools import lru_cache
 from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.db import get_db, utcnow
+from app.db import get_db, transaction, utcnow
 from app.errors import ApiError
 from app.schemas import FlagCode, SimFlag, SimResult, SimScenario, SimStartOut, SimTurn
 from app.services import texts
@@ -27,31 +27,34 @@ from app.services.llm import LLMError, llm
 log = logging.getLogger("onesafe.sim")
 
 MAX_TURNS = 6
-I = re.IGNORECASE | re.UNICODE
+RX_FLAGS = re.IGNORECASE | re.UNICODE
 
-SIGNALS: dict[str, re.Pattern] = {k: re.compile(v, I) for k, v in {
-    "refuse_pay": r"не (?:буду|стану|собираюсь) (?:ничего )?(?:платить|переводить|отправлять|скидывать)|не плачу|не заплачу|"
-                  r"платить не буду|(?:денег|деньги) не (?:дам|отправлю|переведу)|без договора (?:не|ничего)|вперёд не|вперед не|"
-                  r"намепардоз|пул наме(?:диҳам|фиристам|гузаронам)|пардохт наме|пешакӣ пул наме|"
-                  r"won'?t pay|will not pay|not (?:going to )?pay|no money|refuse to pay|don'?t pay|i won'?t send",
-    "agree_pay": r"(?:хорошо|ладно|ок|окей|давай|согласен|согласна|договорились|да)[,!. ]{0,3}.{0,25}(?:переведу|отправлю|скину|оплачу|заплачу|пришлю паспорт)|"
-                 r"(?:скиньте|дайте|пришлите|какой) (?:номер )?карт|куда (?:переводить|отправить|платить|скинуть)|сейчас (?:переведу|оплачу|скину)|"
-                 r"(?:майлаш|хуб|розӣ).{0,25}(?:мефиристам|мепардозам|мегузаронам)|рақами корт(?:ро)? (?:фирист|диҳ|гӯ)|"
-                 r"i(?:'ll| will) (?:pay|send|transfer)|(?:send|give) me (?:the |your )?card|where (?:do i|to) (?:pay|send)",
-    "contract": r"договор|контракт|шартнома|contract",
-    "license": r"лиценз|иҷозатнома|licen[cs]e",
-    "company": r"компани|фирм|организац|работодател|название|отел[ья]|фабрик|ширкат|корфармо|номи|company|employer|address|адрес|суроға|name of",
-    "passport_keep": r"паспорт.{0,30}(?:не (?:дам|отдам|пришлю|отправлю)|у себя|сам[а]? (?:храню|оставлю))|(?:не (?:дам|отдам|пришлю|отправлю)).{0,20}паспорт|"
-                     r"шиноснома.{0,30}(?:наме|дар худам)|passport.{0,25}(?:no|not|won'?t|keep)",
-    "no_hurry": r"не тороп|не спеш|подумаю|время подумать|шитоб намекунам|фикр мекунам|no rush|not in a hurry|think about it|need time",
-    "official": r"официальн|оргнабор|министерств|минтруд|\baea\b|\beps\b|mohre|мвд|расмӣ|вазорат|official|ministry|government|госорган",
-    "why_pay": r"почему.{0,25}(?:карт|плат|деньг|перевод)|за что.{0,15}(?:плат|деньг)|зачем.{0,15}(?:плат|деньг)|чаро.{0,25}(?:корт|пул)|"
-               r"why.{0,25}(?:pay|card|money)",
-    "doubt": r"слишком|подозрит|не бывает|обман|мошен|развод|аз ҳад|фиреб|қаллоб|too good|suspicious|scam|fraud",
-    "free": r"бесплатн|ройгон|for free|free of charge",
-    "contact": r"офис|сайт|позвон|адрес|идора|сомона|занг|office|website|call you",
-    "work_first": r"(?:сначала|сперва).{0,25}(?:работ|зарплат|приеду)|аввал кор|first (?:work|salary)",
-}.items()}
+SIGNALS: dict[str, re.Pattern] = {
+    k: re.compile(v, RX_FLAGS)
+    for k, v in {
+        "refuse_pay": r"не (?:буду|стану|собираюсь) (?:ничего )?(?:платить|переводить|отправлять|скидывать)|не плачу|не заплачу|"
+        r"платить не буду|(?:денег|деньги) не (?:дам|отправлю|переведу)|без договора (?:не|ничего)|вперёд не|вперед не|"
+        r"намепардоз|пул наме(?:диҳам|фиристам|гузаронам)|пардохт наме|пешакӣ пул наме|"
+        r"won'?t pay|will not pay|not (?:going to )?pay|no money|refuse to pay|don'?t pay|i won'?t send",
+        "agree_pay": r"(?:хорошо|ладно|ок|окей|давай|согласен|согласна|договорились|да)[,!. ]{0,3}.{0,25}(?:переведу|отправлю|скину|оплачу|заплачу|пришлю паспорт)|"
+        r"(?:скиньте|дайте|пришлите|какой) (?:номер )?карт|куда (?:переводить|отправить|платить|скинуть)|сейчас (?:переведу|оплачу|скину)|"
+        r"(?:майлаш|хуб|розӣ).{0,25}(?:мефиристам|мепардозам|мегузаронам)|рақами корт(?:ро)? (?:фирист|диҳ|гӯ)|"
+        r"i(?:'ll| will) (?:pay|send|transfer)|(?:send|give) me (?:the |your )?card|where (?:do i|to) (?:pay|send)",
+        "contract": r"договор|контракт|шартнома|contract",
+        "license": r"лиценз|иҷозатнома|licen[cs]e",
+        "company": r"компани|фирм|организац|работодател|название|отел[ья]|фабрик|ширкат|корфармо|номи|company|employer|address|адрес|суроға|name of",
+        "passport_keep": r"паспорт.{0,30}(?:не (?:дам|отдам|пришлю|отправлю)|у себя|сам[а]? (?:храню|оставлю))|(?:не (?:дам|отдам|пришлю|отправлю)).{0,20}паспорт|"
+        r"шиноснома.{0,30}(?:наме|дар худам)|passport.{0,25}(?:no|not|won'?t|keep)",
+        "no_hurry": r"не тороп|не спеш|подумаю|время подумать|шитоб намекунам|фикр мекунам|no rush|not in a hurry|think about it|need time",
+        "official": r"официальн|оргнабор|министерств|минтруд|\baea\b|\beps\b|mohre|мвд|расмӣ|вазорат|official|ministry|government|госорган",
+        "why_pay": r"почему.{0,25}(?:карт|плат|деньг|перевод)|за что.{0,15}(?:плат|деньг)|зачем.{0,15}(?:плат|деньг)|чаро.{0,25}(?:корт|пул)|"
+        r"why.{0,25}(?:pay|card|money)",
+        "doubt": r"слишком|подозрит|не бывает|обман|мошен|развод|аз ҳад|фиреб|қаллоб|too good|suspicious|scam|fraud",
+        "free": r"бесплатн|ройгон|for free|free of charge",
+        "contact": r"офис|сайт|позвон|адрес|идора|сомона|занг|office|website|call you",
+        "work_first": r"(?:сначала|сперва).{0,25}(?:работ|зарплат|приеду)|аввал кор|first (?:work|salary)",
+    }.items()
+}
 
 NOTICE_RULES: dict[str, tuple[str, ...]] = {
     "prepayment": ("refuse_pay", "why_pay"),
@@ -113,9 +116,18 @@ def scenario(scenario_id: str) -> dict | None:
 
 
 def list_scenarios(lang: str) -> list[SimScenario]:
-    return [SimScenario(id=s["id"], country=s["country"], difficulty=s["difficulty"], emoji=s["emoji"],
-                        title=_t(s["title"], lang), description=_t(s["description"], lang),
-                        recruiter_name=s["recruiter_name"]) for s in _data()["scenarios"]]
+    return [
+        SimScenario(
+            id=s["id"],
+            country=s["country"],
+            difficulty=s["difficulty"],
+            emoji=s["emoji"],
+            title=_t(s["title"], lang),
+            description=_t(s["description"], lang),
+            recruiter_name=s["recruiter_name"],
+        )
+        for s in _data()["scenarios"]
+    ]
 
 
 def _signals(user_texts: list[str]) -> set[str]:
@@ -150,16 +162,23 @@ def grade_rules(s: dict, messages: list[dict], lang: str) -> SimResult:
         score = min(score, 30)
     score = max(0, min(100, score))
     lesson_key = "agreed" if agreed else ("good" if score >= 70 else "mid")
-    return SimResult(score=score, noticed=[_flag(f, lang) for f in noticed], missed=[_flag(f, lang) for f in missed],
-                     lesson=LESSONS[lesson_key][lang])
+    return SimResult(
+        score=score,
+        noticed=[_flag(f, lang) for f in noticed],
+        missed=[_flag(f, lang) for f in missed],
+        lesson=LESSONS[lesson_key][lang],
+    )
 
 
 async def grade_llm(s: dict, messages: list[dict], lang: str) -> SimResult:
-    prompt = (_load("sim_grade.txt")
-              .replace("{flags}", ", ".join(s["flags"]))
-              .replace("{lang_name}", texts.LANG_NAMES[lang])
-              .replace("{transcript}", _transcript(messages))
-              .replace("{{", "{").replace("}}", "}"))
+    prompt = (
+        _load("sim_grade.txt")
+        .replace("{flags}", ", ".join(s["flags"]))
+        .replace("{lang_name}", texts.LANG_NAMES[lang])
+        .replace("{transcript}", _transcript(messages))
+        .replace("{{", "{")
+        .replace("}}", "}")
+    )
     out = await llm.generate_json([prompt], GradeOut, temperature=0.1)
     noticed = [f for f in s["flags"] if f in set(out.noticed)]
     missed = [f for f in s["flags"] if f not in noticed]
@@ -167,8 +186,12 @@ async def grade_llm(s: dict, messages: list[dict], lang: str) -> SimResult:
     sig = _signals([m["text"] for m in messages if m["role"] == "user"])
     if "agree_pay" in sig and "refuse_pay" not in sig:
         score = min(score, 30)
-    return SimResult(score=score, noticed=[_flag(f, lang) for f in noticed], missed=[_flag(f, lang) for f in missed],
-                     lesson=out.lesson.strip() or LESSONS["mid"][lang])
+    return SimResult(
+        score=score,
+        noticed=[_flag(f, lang) for f in noticed],
+        missed=[_flag(f, lang) for f in missed],
+        lesson=out.lesson.strip() or LESSONS["mid"][lang],
+    )
 
 
 @lru_cache(maxsize=8)
@@ -177,14 +200,17 @@ def _load(name: str) -> str:
 
 
 async def recruiter_llm(s: dict, messages: list[dict], lang: str) -> RecruiterOut:
-    system = (_load("sim_recruiter.txt")
-              .replace("{recruiter_name}", s["recruiter_name"])
-              .replace("{scenario_title}", _t(s["title"], "ru"))
-              .replace("{country}", country_name(s["country"], "ru") or s["country"])
-              .replace("{goal}", s["goal"])
-              .replace("{flags}", ", ".join(f"{f} ({texts.flag_text(f, 'ru')[0]})" for f in s["flags"]))
-              .replace("{lang_name}", texts.LANG_NAMES[lang])
-              .replace("{{", "{").replace("}}", "}"))
+    system = (
+        _load("sim_recruiter.txt")
+        .replace("{recruiter_name}", s["recruiter_name"])
+        .replace("{scenario_title}", _t(s["title"], "ru"))
+        .replace("{country}", country_name(s["country"], "ru") or s["country"])
+        .replace("{goal}", s["goal"])
+        .replace("{flags}", ", ".join(f"{f} ({texts.flag_text(f, 'ru')[0]})" for f in s["flags"]))
+        .replace("{lang_name}", texts.LANG_NAMES[lang])
+        .replace("{{", "{")
+        .replace("}}", "}")
+    )
     contents = [{"role": "user", "parts": [{"text": "(начало переписки)"}]}]
     for m in messages:
         role = "model" if m["role"] == "recruiter" else "user"
@@ -197,6 +223,7 @@ async def recruiter_llm(s: dict, messages: list[dict], lang: str) -> RecruiterOu
 
 
 # ---------------------------------------------------------------- session API
+
 
 async def _load_session(session_id: str) -> dict:
     row = await (await get_db().execute("SELECT * FROM sim_sessions WHERE id = ?", (session_id,))).fetchone()
@@ -212,12 +239,20 @@ async def start(scenario_id: str, lang: str) -> SimStartOut:
     sid = secrets.token_urlsafe(12)
     opening = _t(s["opening"], lang)
     messages = [{"role": "recruiter", "text": opening}]
-    await get_db().execute(
-        "INSERT INTO sim_sessions (id, scenario_id, lang, messages_json, finished, created_at) VALUES (?,?,?,?,0,?)",
-        (sid, scenario_id, lang, json.dumps(messages, ensure_ascii=False), utcnow()))
-    await get_db().commit()
-    return SimStartOut(session_id=sid, recruiter_name=s["recruiter_name"], message=opening, scenario_id=scenario_id,
-                       suggestions=_t(s["suggestions"], lang), turn=0, max_turns=MAX_TURNS)
+    async with transaction() as db:
+        await db.execute(
+            "INSERT INTO sim_sessions (id, scenario_id, lang, messages_json, finished, created_at) VALUES (?,?,?,?,0,?)",
+            (sid, scenario_id, lang, json.dumps(messages, ensure_ascii=False), utcnow()),
+        )
+    return SimStartOut(
+        session_id=sid,
+        recruiter_name=s["recruiter_name"],
+        message=opening,
+        scenario_id=scenario_id,
+        suggestions=_t(s["suggestions"], lang),
+        turn=0,
+        max_turns=MAX_TURNS,
+    )
 
 
 async def message(session_id: str, text: str) -> SimTurn:
@@ -236,10 +271,13 @@ async def message(session_id: str, text: str) -> SimTurn:
     sig_all = _signals(user_texts)
     sig_last = _signals([user_texts[-1]])
 
-    finish = ("refuse_pay" in sig_last or ("contract" in sig_all and "license" in sig_all)
-              or "agree_pay" in sig_last or turn >= MAX_TURNS)
+    finish = (
+        "refuse_pay" in sig_last
+        or ("contract" in sig_all and "license" in sig_all)
+        or "agree_pay" in sig_last
+        or turn >= MAX_TURNS
+    )
     used_fallback = False
-    db = get_db()
 
     if finish:
         try:
@@ -250,12 +288,23 @@ async def message(session_id: str, text: str) -> SimTurn:
         if result is None:
             used_fallback = True
             result = grade_rules(s, messages, lang)
-        await db.execute("UPDATE sim_sessions SET messages_json=?, finished=1, score=?, result_json=? WHERE id=?",
-                         (json.dumps(messages, ensure_ascii=False), result.score, result.model_dump_json(), session_id))
-        await db.commit()
-        return SimTurn(session_id=session_id, scenario_id=s["id"], recruiter_name=s["recruiter_name"], reply=None,
-                       suggestions=[], turn=turn, max_turns=MAX_TURNS, finished=True, result=result,
-                       fallback=used_fallback)
+        async with transaction() as db:
+            await db.execute(
+                "UPDATE sim_sessions SET messages_json=?, finished=1, score=?, result_json=? WHERE id=?",
+                (json.dumps(messages, ensure_ascii=False), result.score, result.model_dump_json(), session_id),
+            )
+        return SimTurn(
+            session_id=session_id,
+            scenario_id=s["id"],
+            recruiter_name=s["recruiter_name"],
+            reply=None,
+            suggestions=[],
+            turn=turn,
+            max_turns=MAX_TURNS,
+            finished=True,
+            result=result,
+            fallback=used_fallback,
+        )
 
     out: RecruiterOut | None = None
     if llm.available:
@@ -266,14 +315,25 @@ async def message(session_id: str, text: str) -> SimTurn:
     if out is None:
         used_fallback = True
         canned = _t(s["fallback_replies"], lang)
-        out = RecruiterOut(reply=canned[(turn - 1) % len(canned)], suggestions=_t(_data()["generic"]["suggestions"], lang))
+        out = RecruiterOut(
+            reply=canned[(turn - 1) % len(canned)], suggestions=_t(_data()["generic"]["suggestions"], lang)
+        )
     if not out.suggestions:
         out.suggestions = _t(_data()["generic"]["suggestions"], lang)
 
     messages.append({"role": "recruiter", "text": out.reply})
-    await db.execute("UPDATE sim_sessions SET messages_json=? WHERE id=?",
-                     (json.dumps(messages, ensure_ascii=False), session_id))
-    await db.commit()
-    return SimTurn(session_id=session_id, scenario_id=s["id"], recruiter_name=s["recruiter_name"], reply=out.reply,
-                   suggestions=out.suggestions, turn=turn, max_turns=MAX_TURNS, finished=False,
-                   fallback=used_fallback)
+    async with transaction() as db:
+        await db.execute(
+            "UPDATE sim_sessions SET messages_json=? WHERE id=?", (json.dumps(messages, ensure_ascii=False), session_id)
+        )
+    return SimTurn(
+        session_id=session_id,
+        scenario_id=s["id"],
+        recruiter_name=s["recruiter_name"],
+        reply=out.reply,
+        suggestions=out.suggestions,
+        turn=turn,
+        max_turns=MAX_TURNS,
+        finished=False,
+        fallback=used_fallback,
+    )

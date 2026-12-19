@@ -17,7 +17,9 @@ async def countries(request: Request, lang: str | None = Query(None)):
     return list_countries(norm_lang(lang or request.cookies.get("lang")))
 
 
-@router.get("/{code}", response_model=CountryDetail, summary="Country card: agreements, official route, rights, checklist")
+@router.get(
+    "/{code}", response_model=CountryDetail, summary="Country card: agreements, official route, rights, checklist"
+)
 async def country(code: str, request: Request, lang: str | None = Query(None)):
     lang = norm_lang(lang or request.cookies.get("lang"))
     detail = get_country(code, lang)

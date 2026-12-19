@@ -24,11 +24,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.config import BASE_DIR, settings  # noqa: E402
-from app.db import close_db, init_db  # noqa: E402
-from app.services import analyzer  # noqa: E402
-from app.services.legal import legal_index  # noqa: E402
-from app.services.llm import llm  # noqa: E402
+from app.config import BASE_DIR, settings
+from app.db import close_db, init_db
+from app.services import analyzer
+from app.services.legal import legal_index
+from app.services.llm import llm
 
 
 def pct(a: int, b: int) -> float:
@@ -51,8 +51,9 @@ async def main(fallback_only: bool, rpm: float, limit: int | None, out: Path) ->
     modes = Counter()
     for i, ad in enumerate(ads, 1):
         t0 = time.perf_counter()
-        r = await analyzer.analyze(ad["text"], None, None, None, ad.get("lang", "ru"), use_matches=False,
-                                   use_llm=use_llm)
+        r = await analyzer.analyze(
+            ad["text"], None, None, None, ad.get("lang", "ru"), use_matches=False, use_llm=use_llm
+        )
         risk = r.analysis.risk_level
         scam = bool(ad["is_scam"])
         correct = risk in ("high", "medium") if scam else risk == "low"
@@ -62,11 +63,23 @@ async def main(fallback_only: bool, rpm: float, limit: int | None, out: Path) ->
         by_lang[ad.get("lang", "?")]["correct"] += int(correct)
         mode = "fallback" if r.fallback else "llm"
         modes[mode] += 1
-        rows.append({"i": i, "lang": ad.get("lang"), "is_scam": scam, "risk": risk, "correct": correct, "mode": mode,
-                     "flags": [f.code for f in r.analysis.red_flags], "text": ad["text"][:80]})
+        rows.append(
+            {
+                "i": i,
+                "lang": ad.get("lang"),
+                "is_scam": scam,
+                "risk": risk,
+                "correct": correct,
+                "mode": mode,
+                "flags": [f.code for f in r.analysis.red_flags],
+                "text": ad["text"][:80],
+            }
+        )
         mark = "✓" if correct else "✗"
-        print(f"{mark} {i:2d} [{ad.get('lang')}] {'SCAM ' if scam else 'legit'} → {risk:7s} ({mode}, "
-              f"{time.perf_counter() - t0:.1f}s)  {ad['text'][:60]}")
+        print(
+            f"{mark} {i:2d} [{ad.get('lang')}] {'SCAM ' if scam else 'legit'} → {risk:7s} ({mode}, "
+            f"{time.perf_counter() - t0:.1f}s)  {ad['text'][:60]}"
+        )
         if delay and i < len(ads):
             await asyncio.sleep(delay)
 
@@ -81,9 +94,12 @@ async def main(fallback_only: bool, rpm: float, limit: int | None, out: Path) ->
         "scam_detected_pct": pct(tp, len(scams)),
         "legit_low_pct": pct(tn, len(legit)),
         "precision_pct": pct(tp, tp + fp),
-        "scams": len(scams), "legit": len(legit),
+        "scams": len(scams),
+        "legit": len(legit),
         "confusion": dict(confusion),
-        "by_lang": {k: {"total": v["total"], "accuracy_pct": pct(v["correct"], v["total"])} for k, v in by_lang.items()},
+        "by_lang": {
+            k: {"total": v["total"], "accuracy_pct": pct(v["correct"], v["total"])} for k, v in by_lang.items()
+        },
         "modes": dict(modes),
         "model": settings.LLM_MODEL if use_llm else "rule-based fallback",
         "rows": rows,

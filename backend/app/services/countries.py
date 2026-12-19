@@ -28,9 +28,13 @@ def _find(code: str) -> dict | None:
 def list_countries(lang: str) -> list[CountrySummary]:
     return [
         CountrySummary(
-            code=c["code"], name=_t(c["name"], lang), flag=c["flag"], has_agreement=c["has_agreement"],
+            code=c["code"],
+            name=_t(c["name"], lang),
+            flag=c["flag"],
+            has_agreement=c["has_agreement"],
             official_recruitment=c.get("official_recruitment"),
-            agreements=[_t(a["title"], lang) for a in c["agreements"]], has_details=bool(c.get("details")),
+            agreements=[_t(a["title"], lang) for a in c["agreements"]],
+            has_details=bool(c.get("details")),
         )
         for c in _data()["countries"]
     ]
@@ -43,7 +47,10 @@ def get_country(code: str, lang: str) -> CountryDetail | None:
     common = _data()["common"]
     d = c.get("details") or {}
     return CountryDetail(
-        code=c["code"], name=_t(c["name"], lang), flag=c["flag"], has_agreement=c["has_agreement"],
+        code=c["code"],
+        name=_t(c["name"], lang),
+        flag=c["flag"],
+        has_agreement=c["has_agreement"],
         official_recruitment=c.get("official_recruitment"),
         agreements=[_t(a["title"], lang) for a in c["agreements"]],
         summary=_t(d.get("summary"), lang),
@@ -52,8 +59,10 @@ def get_country(code: str, lang: str) -> CountryDetail | None:
         rights=[_t(r, lang) for r in d.get("rights", [])] + [_t(r, lang) for r in common["rights"]],
         checklist=[_t(r, lang) for r in d.get("checklist", [])] + [_t(r, lang) for r in common["checklist"]],
         warnings=[_t(r, lang) for r in d.get("warnings", [])],
-        contacts=[Contact(name=_t(x["name"], lang), phone=x.get("phone"), url=x.get("url"), note=_t(x.get("note"), lang))
-                  for x in common["contacts"]],
+        contacts=[
+            Contact(name=_t(x["name"], lang), phone=x.get("phone"), url=x.get("url"), note=_t(x.get("note"), lang))
+            for x in common["contacts"]
+        ],
         sources=[_t(a["title"], lang) for a in c["agreements"]],
         disclaimer=_t(common["disclaimer"], lang),
     )

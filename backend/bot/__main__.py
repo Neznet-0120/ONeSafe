@@ -9,9 +9,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.config import settings  # noqa: E402
-from bot.app import OneSafeBot  # noqa: E402
-from bot.clients import OneSafeApi, Telegram, TelegramError  # noqa: E402
+from app.config import settings
+from bot.app import OneSafeBot
+from bot.clients import OneSafeApi, Telegram, TelegramError
 
 
 async def main() -> int:
@@ -29,15 +29,20 @@ async def main() -> int:
             health = await api.health()
             log.info("API %s ok (llm_enabled=%s)", settings.BOT_BACKEND_URL, health.get("llm_enabled"))
         except Exception:
-            log.warning("API %s is not reachable yet — start uvicorn; the bot will answer 'try later' meanwhile",
-                        settings.BOT_BACKEND_URL)
+            log.warning(
+                "API %s is not reachable yet — start uvicorn; the bot will answer 'try later' meanwhile",
+                settings.BOT_BACKEND_URL,
+            )
         try:
             me = await bot.setup()
         except TelegramError as exc:
             print(f"Telegram rejected the token ({exc}). Check TELEGRAM_BOT_TOKEN in backend/.env")
             return 2
-        log.info("Bot @%s is running. Open https://t.me/%s and press Start. Ctrl+C to stop.",
-                 me.get("username"), me.get("username"))
+        log.info(
+            "Bot @%s is running. Open https://t.me/%s and press Start. Ctrl+C to stop.",
+            me.get("username"),
+            me.get("username"),
+        )
         await bot.run()
     finally:
         await tg.close()

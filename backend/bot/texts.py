@@ -9,20 +9,20 @@ DEFAULT_LANG = "tg"
 T: dict[str, dict[str, str]] = {
     "welcome": {
         "tg": "Салом! 👋 Ман <b>ONeSafe</b> ҳастам.\n"
-              "Ман ба шумо кӯмак мекунам, ки эълони кории қалбакиро шиносед.\n\n"
-              "Эълонро ба ман фиристед:\n"
-              "✍️ матн\n📷 акс (скриншот)\n🎤 паёми овозӣ\n\n"
-              "Ман мегӯям: хатар ҳаст ё не.",
+        "Ман ба шумо кӯмак мекунам, ки эълони кории қалбакиро шиносед.\n\n"
+        "Эълонро ба ман фиристед:\n"
+        "✍️ матн\n📷 акс (скриншот)\n🎤 паёми овозӣ\n\n"
+        "Ман мегӯям: хатар ҳаст ё не.",
         "ru": "Салом! 👋 Я <b>ONeSafe</b>.\n"
-              "Я помогаю распознать фальшивые объявления о работе.\n\n"
-              "Пришлите мне объявление:\n"
-              "✍️ текст\n📷 фото (скриншот)\n🎤 голосовое сообщение\n\n"
-              "Я скажу: опасно или нет.",
+        "Я помогаю распознать фальшивые объявления о работе.\n\n"
+        "Пришлите мне объявление:\n"
+        "✍️ текст\n📷 фото (скриншот)\n🎤 голосовое сообщение\n\n"
+        "Я скажу: опасно или нет.",
         "en": "Hi! 👋 I am <b>ONeSafe</b>.\n"
-              "I help you spot fake job offers.\n\n"
-              "Send me the job offer:\n"
-              "✍️ text\n📷 photo (screenshot)\n🎤 voice message\n\n"
-              "I will tell you if it is dangerous.",
+        "I help you spot fake job offers.\n\n"
+        "Send me the job offer:\n"
+        "✍️ text\n📷 photo (screenshot)\n🎤 voice message\n\n"
+        "I will tell you if it is dangerous.",
     },
     "choose_lang": {
         "tg": "Забонро интихоб кунед:",
@@ -36,11 +36,11 @@ T: dict[str, dict[str, str]] = {
     },
     "send_ad": {
         "tg": "Эълонро ин ҷо фиристед: матн, акс ё паёми овозӣ 🎤\n"
-              "Паёмро аз WhatsApp ё Telegram нусха карда, ин ҷо гузоред.",
+        "Паёмро аз WhatsApp ё Telegram нусха карда, ин ҷо гузоред.",
         "ru": "Пришлите объявление сюда: текст, фото или голосовое 🎤\n"
-              "Можно скопировать сообщение из WhatsApp или Telegram и вставить сюда.",
+        "Можно скопировать сообщение из WhatsApp или Telegram и вставить сюда.",
         "en": "Send the job offer here: text, photo or voice 🎤\n"
-              "You can copy a message from WhatsApp or Telegram and paste it here.",
+        "You can copy a message from WhatsApp or Telegram and paste it here.",
     },
     "number_prompt": {
         "tg": "📞 Рақами телефон, корт ё @номро нависед.\nМан мегӯям, ки дар бораи он шикоят ҳаст ё не.",
@@ -135,28 +135,31 @@ T: dict[str, dict[str, str]] = {
     # ---- help
     "help_general": {
         "tg": "🆘 <b>Кӣ кӯмак мекунад:</b>\n"
-              "• Вазорати меҳнат, муҳоҷират ва шуғли аҳолии ҶТ — маслиҳати ройгон пеш аз сафар.\n"
-              "• Агентиҳои бокортаъминкунии дорои иҷозатнома.\n"
-              "• Сафорат ё консулгарии ҶТ дар кишвари таъинот.\n\n"
-              "❗ Агентии қонунӣ пулро ба корти шахсӣ намехоҳад.",
+        "• Вазорати меҳнат, муҳоҷират ва шуғли аҳолии ҶТ — маслиҳати ройгон пеш аз сафар.\n"
+        "• Агентиҳои бокортаъминкунии дорои иҷозатнома.\n"
+        "• Сафорат ё консулгарии ҶТ дар кишвари таъинот.\n\n"
+        "❗ Агентии қонунӣ пулро ба корти шахсӣ намехоҳад.",
         "ru": "🆘 <b>Кто поможет:</b>\n"
-              "• Министерство труда, миграции и занятости населения РТ — бесплатная консультация до выезда.\n"
-              "• Лицензированные агентства по трудоустройству.\n"
-              "• Посольство или консульство РТ в стране назначения.\n\n"
-              "❗ Законное агентство не просит деньги на личную карту.",
+        "• Министерство труда, миграции и занятости населения РТ — бесплатная консультация до выезда.\n"
+        "• Лицензированные агентства по трудоустройству.\n"
+        "• Посольство или консульство РТ в стране назначения.\n\n"
+        "❗ Законное агентство не просит деньги на личную карту.",
         "en": "🆘 <b>Who can help:</b>\n"
-              "• Ministry of Labour, Migration and Employment of Tajikistan — free advice before departure.\n"
-              "• Licensed employment agencies.\n"
-              "• Tajikistan's embassy or consulate in the destination country.\n\n"
-              "❗ A legal agency never asks for money to a personal card.",
+        "• Ministry of Labour, Migration and Employment of Tajikistan — free advice before departure.\n"
+        "• Licensed employment agencies.\n"
+        "• Tajikistan's embassy or consulate in the destination country.\n\n"
+        "❗ A legal agency never asks for money to a personal card.",
     },
     "help_country": {
         "tg": "🆘 <b>{flag} {name}: кӣ кӯмак мекунад</b>",
         "ru": "🆘 <b>{flag} {name}: кто поможет</b>",
         "en": "🆘 <b>{flag} {name}: who can help</b>",
     },
-    "official_channel": {"tg": "🏛 <b>Роҳи расмӣ:</b>", "ru": "🏛 <b>Официальный путь:</b>",
-                         "en": "🏛 <b>Official way:</b>"},
+    "official_channel": {
+        "tg": "🏛 <b>Роҳи расмӣ:</b>",
+        "ru": "🏛 <b>Официальный путь:</b>",
+        "en": "🏛 <b>Official way:</b>",
+    },
     # ---- identifier check
     "id_high": {
         "tg": "🔴 <b>{display}</b> — {n} нафар шикоят кардаанд.",
@@ -203,28 +206,47 @@ T: dict[str, dict[str, str]] = {
 
 ACTIONS: dict[str, dict[str, list[str]]] = {
     "high": {
-        "tg": ["Пул нафиристед, махсусан ба корти шахсӣ.", "Паспорт ва акси онро надиҳед.",
-               "Шикоят кунед — дигаронро ҳимоя мекунед."],
-        "ru": ["Не переводите деньги, особенно на личную карту.", "Не отдавайте паспорт и его фото.",
-               "Пожалуйтесь — так вы защитите других."],
-        "en": ["Do not send money, especially to a personal card.", "Do not give your passport or a photo of it.",
-               "Report it — you will protect others."],
+        "tg": [
+            "Пул нафиристед, махсусан ба корти шахсӣ.",
+            "Паспорт ва акси онро надиҳед.",
+            "Шикоят кунед — дигаронро ҳимоя мекунед.",
+        ],
+        "ru": [
+            "Не переводите деньги, особенно на личную карту.",
+            "Не отдавайте паспорт и его фото.",
+            "Пожалуйтесь — так вы защитите других.",
+        ],
+        "en": [
+            "Do not send money, especially to a personal card.",
+            "Do not give your passport or a photo of it.",
+            "Report it — you will protect others.",
+        ],
     },
     "medium": {
-        "tg": ["Номи ширкат, иҷозатнома ва шартномаро пурсед.", "То имзои шартнома пул надиҳед.",
-               "Тугмаи «❓ Чӣ пурсам?»-ро пахш кунед."],
-        "ru": ["Спросите название компании, лицензию и договор.", "Не платите до подписания договора.",
-               "Нажмите «❓ Что спросить?»."],
-        "en": ["Ask for the company name, licence and contract.", "Do not pay before you sign a contract.",
-               "Tap «❓ What to ask?»."],
+        "tg": [
+            "Номи ширкат, иҷозатнома ва шартномаро пурсед.",
+            "То имзои шартнома пул надиҳед.",
+            "Тугмаи «❓ Чӣ пурсам?»-ро пахш кунед.",
+        ],
+        "ru": [
+            "Спросите название компании, лицензию и договор.",
+            "Не платите до подписания договора.",
+            "Нажмите «❓ Что спросить?».",
+        ],
+        "en": [
+            "Ask for the company name, licence and contract.",
+            "Do not pay before you sign a contract.",
+            "Tap «❓ What to ask?».",
+        ],
     },
     "low": {
-        "tg": ["Иҷозатномаи агентиро санҷед.", "Шартномаро пеш аз сафар имзо кунед.",
-               "Ҳеҷ гоҳ ба корти шахсӣ пул нафиристед."],
-        "ru": ["Проверьте лицензию агентства.", "Подпишите договор до выезда.",
-               "Никогда не платите на личную карту."],
-        "en": ["Check the agency's licence.", "Sign the contract before you leave.",
-               "Never pay to a personal card."],
+        "tg": [
+            "Иҷозатномаи агентиро санҷед.",
+            "Шартномаро пеш аз сафар имзо кунед.",
+            "Ҳеҷ гоҳ ба корти шахсӣ пул нафиристед.",
+        ],
+        "ru": ["Проверьте лицензию агентства.", "Подпишите договор до выезда.", "Никогда не платите на личную карту."],
+        "en": ["Check the agency's licence.", "Sign the contract before you leave.", "Never pay to a personal card."],
     },
     "unknown": {
         "tg": ["Матни пурраи эълонро фиристед.", "Ё акси (скриншот) онро фиристед.", "Ё бо овоз нақл кунед 🎤."],

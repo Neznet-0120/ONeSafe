@@ -6,12 +6,12 @@ import hmac
 import re
 import time
 from collections import defaultdict, deque
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import Request, UploadFile
 
 from app.config import settings
-from app.db import get_db
+from app.db import get_db, transaction
 from app.errors import ApiError
 
 LANGS = ("tg", "ru", "en")
@@ -76,6 +76,7 @@ def rate_limit(bucket: str, limit: int | None = None):
     async def dep(request: Request) -> None:
         if not limiter.check(bucket, client_ip(request), limit or settings.RATE_LIMIT_PER_MIN):
             raise ApiError(429, "rate_limited")
+
     return dep
 
 
@@ -117,8 +118,22 @@ async def read_image(f: UploadFile | None, lang: str) -> tuple[bytes | None, str
     return data, mime
 
 
-AUDIO_MIMES = {"audio/ogg", "audio/opus", "audio/mpeg", "audio/mp3", "audio/mp4", "audio/m4a", "audio/x-m4a",
-               "audio/aac", "audio/wav", "audio/x-wav", "audio/webm", "video/webm", "audio/flac", "audio/amr"}
+AUDIO_MIMES = {
+    "audio/ogg",
+    "audio/opus",
+    "audio/mpeg",
+    "audio/mp3",
+    "audio/mp4",
+    "audio/m4a",
+    "audio/x-m4a",
+    "audio/aac",
+    "audio/wav",
+    "audio/x-wav",
+    "audio/webm",
+    "video/webm",
+    "audio/flac",
+    "audio/amr",
+}
 
 
 async def read_audio(f: UploadFile | None, lang: str) -> tuple[bytes, str]:
@@ -145,6 +160,7 @@ async def read_audio(f: UploadFile | None, lang: str) -> tuple[bytes, str]:
 
 # ---------------------------------------------------------------- admin auth
 
+
 async def require_admin(request: Request) -> str:
     auth = request.headers.get("authorization", "")
     token = auth[7:].strip() if auth.lower().startswith("bearer ") else request.query_params.get("token", "")
@@ -153,9 +169,9 @@ async def require_admin(request: Request) -> str:
     row = await (await get_db().execute("SELECT created_at FROM admin_tokens WHERE token = ?", (token,))).fetchone()
     if not row:
         raise ApiError(401, "unauthorized")
-    created = datetime.strptime(row["created_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
-    if datetime.now(timezone.utc) - created > timedelta(hours=settings.ADMIN_TOKEN_TTL_H):
-        await get_db().execute("DELETE FROM admin_tokens WHERE token = ?", (token,))
-        await get_db().commit()
+    created = datetime.strptime(row["created_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    if datetime.now(UTC) - created > timedelta(hours=settings.ADMIN_TOKEN_TTL_H):
+        async with transaction() as db:
+            await db.execute("DELETE FROM admin_tokens WHERE token = ?", (token,))
         raise ApiError(401, "unauthorized")
     return token

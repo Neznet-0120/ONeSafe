@@ -20,14 +20,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.config import settings  # noqa: E402
-from app.db import connect, vec_to_blob  # noqa: E402
-from app.services.llm import LLMError, llm  # noqa: E402
+from app.config import settings
+from app.db import connect, vec_to_blob
+from app.services.llm import LLMError, llm
 
 LEGAL_DIR = settings.DATA_DIR / "legal"
-HEADING_RE = re.compile(
-    r"(?:(?:^|\n)[ \t]*(?:Статья|Article|Paragraph)[ \t]+(\d+)\b\.?|Моддаи[ \t]+(\d+)\.)"
-)
+HEADING_RE = re.compile(r"(?:(?:^|\n)[ \t]*(?:Статья|Article|Paragraph)[ \t]+(\d+)\b\.?|Моддаи[ \t]+(\d+)\.)")
 MAX_CHUNK = 1800
 
 
@@ -77,7 +75,7 @@ def split_articles(text: str) -> list[tuple[str | None, str]]:
         return [(None, text)]
     out: list[tuple[str | None, str]] = []
     if cuts[0][0] > 0:
-        out.append((None, text[:cuts[0][0]]))
+        out.append((None, text[: cuts[0][0]]))
     for i, (pos, num) in enumerate(cuts):
         end = cuts[i + 1][0] if i + 1 < len(cuts) else len(text)
         out.append((num, text[pos:end]))
@@ -117,16 +115,20 @@ def build_chunks() -> list[dict]:
             if article is None and len(body) < 200:
                 continue
             for piece in subchunks(body):
-                chunks.append({
-                    "doc_key": f["doc"],
-                    "doc_title": doc["title"].get(f["lang"]) or doc["title"]["ru"],
-                    "country": doc.get("country"),
-                    "article": article,
-                    "lang": f["lang"],
-                    "text": piece,
-                })
-        print(f"  {path.name:28s} {len(text):6d} chars → {len([a for a in arts if a[0]])} articles, "
-              f"{len(chunks) - n_before} chunks")
+                chunks.append(
+                    {
+                        "doc_key": f["doc"],
+                        "doc_title": doc["title"].get(f["lang"]) or doc["title"]["ru"],
+                        "country": doc.get("country"),
+                        "article": article,
+                        "lang": f["lang"],
+                        "text": piece,
+                    }
+                )
+        print(
+            f"  {path.name:28s} {len(text):6d} chars → {len([a for a in arts if a[0]])} articles, "
+            f"{len(chunks) - n_before} chunks"
+        )
     return chunks
 
 
@@ -147,8 +149,10 @@ async def main(embed: bool) -> None:
     await db.execute("DELETE FROM legal_chunks")
     await db.executemany(
         "INSERT INTO legal_chunks (doc_key, doc_title, country, article, lang, text, embedding) VALUES (?,?,?,?,?,?,?)",
-        [(c["doc_key"], c["doc_title"], c["country"], c["article"], c["lang"], c["text"], vec_to_blob(v))
-         for c, v in zip(chunks, vectors)],
+        [
+            (c["doc_key"], c["doc_title"], c["country"], c["article"], c["lang"], c["text"], vec_to_blob(v))
+            for c, v in zip(chunks, vectors, strict=True)
+        ],
     )
     await db.commit()
     await db.close()

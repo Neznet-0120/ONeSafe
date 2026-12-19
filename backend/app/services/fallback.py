@@ -12,55 +12,69 @@ import re
 from app.schemas import Analysis, RedFlag
 from app.services import texts
 
-I = re.IGNORECASE | re.UNICODE
+RX_FLAGS = re.IGNORECASE | re.UNICODE
 
 
 def _rx(*patterns: str) -> list[re.Pattern]:
-    return [re.compile(p, I) for p in patterns]
+    return [re.compile(p, RX_FLAGS) for p in patterns]
 
 
 MONEY = r"(?:\d[\d\s.,]*\s*(?:сомон|сом\b|смн|руб|р\.|₽|\$|usd|долл|доллар|евро|€|тенге|дирхам|aed|вон|won))"
 
 FLAG_PATTERNS: dict[str, list[re.Pattern]] = {
     "prepayment": _rx(
-        r"предоплат", r"оплат\w* (?:за|сразу|вперед|вперёд)", r"плат\w* за (?:оформлени|визу|билет|документ|приглашени|мест|работу|трудоустройств|патент)",
-        r"(?:перевед|перевод|скин|отправ)\w*.{0,30}на (?:карт|номер|счёт|счет|кошел)", r"на (?:карту|карта) .{0,25}" + MONEY,
+        r"предоплат",
+        r"оплат\w* (?:за|сразу|вперед|вперёд)",
+        r"плат\w* за (?:оформлени|визу|билет|документ|приглашени|мест|работу|трудоустройств|патент)",
+        r"(?:перевед|перевод|скин|отправ)\w*.{0,30}на (?:карт|номер|счёт|счет|кошел)",
+        r"на (?:карту|карта) .{0,25}" + MONEY,
         MONEY + r".{0,40}(?:за оформлен|за визу|за документ|на карт|предоплат|вперед|вперёд|сразу)",
         r"деньги вперед|деньги вперёд|аванс(?:ом)? за|взнос|залог за|сбор за оформление|депозит",
         r"пардохти пешак|пешпардохт|пули пеша|пул барои (?:ҳуҷҷат|виза|раводид|чипта|ҷой|кор)|ба корт (?:гузарон|равон|фирист)",
         r"пулро ба корт|пардохт барои (?:ҳуҷҷат|виза|раводид|даъватнома)",
         r"prepay|upfront|up-front|advance (?:payment|fee)|processing fee|registration fee|visa fee|deposit|pay (?:first|before)",
-        r"transfer.{0,20}(?:card|account)", r"predoplat|na kartu|pul ba kart",
+        r"transfer.{0,20}(?:card|account)",
+        r"predoplat|na kartu|pul ba kart",
     ),
     "no_contract": _rx(
-        r"без (?:договора|контракта|оформления|документов)", r"договор (?:не нужен|не обязателен|потом|на месте|по приезд)",
-        r"контракт (?:не нужен|потом|на месте)", r"неофициальн|в ч[её]рную|без официального",
-        r"бе шартнома|шартнома (?:лозим нест|баъд|дар ҷой)", r"no contract|without (?:a )?contract|contract (?:on arrival|later|not needed)",
+        r"без (?:договора|контракта|оформления|документов)",
+        r"договор (?:не нужен|не обязателен|потом|на месте|по приезд)",
+        r"контракт (?:не нужен|потом|на месте)",
+        r"неофициальн|в ч[её]рную|без официального",
+        r"бе шартнома|шартнома (?:лозим нест|баъд|дар ҷой)",
+        r"no contract|without (?:a )?contract|contract (?:on arrival|later|not needed)",
         r"bez dogovora",
     ),
     "high_salary": _rx(
-        r"(?:высок|больш)\w* (?:зарплат|заработ|доход)", r"л[её]гкие деньги|легкий заработок|заработ\w* до",
-        r"музди (?:баланд|калон)|пули зиёд", r"high (?:salary|pay|income)|easy money|earn up to",
+        r"(?:высок|больш)\w* (?:зарплат|заработ|доход)",
+        r"л[её]гкие деньги|легкий заработок|заработ\w* до",
+        r"музди (?:баланд|калон)|пули зиёд",
+        r"high (?:salary|pay|income)|easy money|earn up to",
     ),
     "urgency": _rx(
         r"срочно|мест\w* (?:мало|ограничен)|осталось \d+ мест|только сегодня|успей|последн\w* мест|до завтра|торопит|быстрее",
         r"\bзуд\b|фавран|ҷой(?:ҳо)? кам|ҷойҳо маҳдуд|танҳо имрӯз|шитоб",
-        r"urgent|hurry|limited (?:places|seats|spots)|today only|last chance|asap", r"srochno",
+        r"urgent|hurry|limited (?:places|seats|spots)|today only|last chance|asap",
+        r"srochno",
     ),
     "passport_request": _rx(
         r"паспорт.{0,40}(?:отда|оставит|оставь|сдат|сдай|у нас|забер|пришл|отправ|фото|скан|оригинал)",
-        r"(?:отда|сда|пришл|отправ|оставь)\w*.{0,20}паспорт", r"оригинал паспорта",
-        r"шиноснома.{0,40}(?:диҳ|супор|фирист|гузор|акс)", r"(?:диҳ|супор|фирист)\w*.{0,20}шиноснома",
+        r"(?:отда|сда|пришл|отправ|оставь)\w*.{0,20}паспорт",
+        r"оригинал паспорта",
+        r"шиноснома.{0,40}(?:диҳ|супор|фирист|гузор|акс)",
+        r"(?:диҳ|супор|фирист)\w*.{0,20}шиноснома",
         r"passport.{0,30}(?:send|hand|give|leave|photo|scan|original)|(?:send|hand over|give)\w*.{0,20}passport",
     ),
     "messenger_only": _rx(
         r"только (?:в|по|через) (?:whatsapp|ватсап|вотсап|телеграм|telegram|imo|имо|личк|лс)",
         r"пиш\w* (?:в|на) (?:лс|личку|директ|whatsapp|ватсап|вотсап|телеграм|telegram|imo|имо)",
-        r"звонить не надо|не звоните|только переписка", r"фақат (?:дар|тавассути) (?:whatsapp|telegram|imo|ватсап|телеграм)",
+        r"звонить не надо|не звоните|только переписка",
+        r"фақат (?:дар|тавассути) (?:whatsapp|telegram|imo|ватсап|телеграм)",
         r"only (?:on |via |through )?(?:whatsapp|telegram|imo|dm)|dm me|message me on (?:whatsapp|telegram)",
     ),
     "refund_promise": _rx(
-        r"верн\w* (?:с|из|после) (?:перв\w* )?зарплат", r"вычт\w* из зарплат|удерж\w* из зарплат|отработа\w*",
+        r"верн\w* (?:с|из|после) (?:перв\w* )?зарплат",
+        r"вычт\w* из зарплат|удерж\w* из зарплат|отработа\w*",
         r"деньги верн|вернем деньги|вернём деньги|возврат (?:денег|средств) гарантир",
         r"аз музди (?:аввал|якум)|пулро бармегардон|бармегардонем",
         r"refund|deduct\w* from (?:your )?salary|pay (?:it )?back from (?:your )?(?:first )?salary|money back",
@@ -68,7 +82,8 @@ FLAG_PATTERNS: dict[str, list[re.Pattern]] = {
     "no_license": _rx(
         r"без лиценз|лицензи\w* (?:не нужн|не требу|нет)|частн\w* (?:набор|лицо|оформлени)",
         r"через знаком|свой человек|знаком\w* в (?:консульств|посольств|миграц)|сам\w* (?:оформлю|отправлю)",
-        r"бе иҷозатнома|иҷозатнома лозим нест|шиносҳо", r"no licen[cs]e|licen[cs]e (?:not needed|not required)",
+        r"бе иҷозатнома|иҷозатнома лозим нест|шиносҳо",
+        r"no licen[cs]e|licen[cs]e (?:not needed|not required)",
     ),
     "paid_info": _rx(
         r"платн\w* (?:консультац|информац)|(?:оплат|плат)\w* за (?:консультац|информац|список|базу|контакт)",
@@ -79,7 +94,8 @@ FLAG_PATTERNS: dict[str, list[re.Pattern]] = {
 }
 
 COUNTRY_PATTERNS: dict[str, re.Pattern] = {
-    code: re.compile(p, I) for code, p in {
+    code: re.compile(p, RX_FLAGS)
+    for code, p in {
         "RU": r"росси|москв|\bмск\b|петербург|\bспб\b|питер|екатеринбург|новосибирск|казан[ьи]|самар|сургут|якутск|russia|moscow|русия|маскав",
         "KR": r"коре[яюие]|сеул|пусан|korea|seoul|busan|куриё",
         "AE": r"\bоаэ\b|дуба[йея]|абу-?даби|шарджа|эмират|\buae\b|dubai|abu dhabi|sharjah|\bама\b|аморат",
@@ -108,16 +124,29 @@ AGREEMENT_COUNTRIES = {"RU", "KZ", "KG", "BY", "AZ", "KR", "JP", "CN", "TR", "AE
 OFFICIAL_RX = re.compile(
     r"оргнабор|организованн\w* набор|министерств|минтруд|агентств\w* (?:по )?(?:трудоустройств|занятост)\w* за (?:границ|рубеж)|"
     r"\beps\b|hrd korea|eps-topik|вазорати меҳнат|ҷалби муташаккил|агентии шуғли хориҷ|ministry of labo|official programme|"
-    r"лиценз\w* №|номер лицензии|иҷозатномаи №|licen[cs]e no", I)
+    r"лиценз\w* №|номер лицензии|иҷозатномаи №|licen[cs]e no",
+    RX_FLAGS,
+)
 COMPANY_RX = re.compile(
     r"\b(?:ооо|оао|зао|ао|ип|llc|ltd|inc|gmbh|co\.)\b|компани\w* «|«[^»]{3,40}»|\"[^\"]{3,40}\"|ширкати|\bинн\b|"
-    r"адрес:|суроға|address:|www\.|https?://|\.(?:ru|com|tj|kr|ae)\b", I)
+    r"адрес:|суроға|address:|www\.|https?://|\.(?:ru|com|tj|kr|ae)\b",
+    RX_FLAGS,
+)
 INTERMEDIARY_RX = re.compile(
     r"оформ\w*|отправ\w* (?:вас|на работу)|помог\w* (?:уехать|устроиться|с работой)|посредник|вербов|"
-    r"мефирист|ҳуҷҷат омода|кор меёбам|we (?:arrange|send|process)|i will (?:send|arrange)", I)
-VISA_RX = re.compile(r"\bвиз[ауые]|приглашени|раводид|даъватнома|\bvisa\b|\be-?9\b|патент|разрешени\w* на работу|work permit", I)
-AGENCY_RX = re.compile(r"агентств|агентӣ|agency|центр трудоустройств|кадров\w* (?:центр|агент)|recruitment (?:centre|center|company)", I)
-SALARY_RX = re.compile(r"(\d{1,3}(?:[ .,]?\d{3})+|\d+)\s*(тыс\.?|к\b|000)?\s*(руб|₽|р\b|\$|usd|долл|доллар|евро|€|дирхам|aed)", I)
+    r"мефирист|ҳуҷҷат омода|кор меёбам|we (?:arrange|send|process)|i will (?:send|arrange)",
+    RX_FLAGS,
+)
+VISA_RX = re.compile(
+    r"\bвиз[ауые]|приглашени|раводид|даъватнома|\bvisa\b|\be-?9\b|патент|разрешени\w* на работу|work permit", RX_FLAGS
+)
+AGENCY_RX = re.compile(
+    r"агентств|агентӣ|agency|центр трудоустройств|кадров\w* (?:центр|агент)|recruitment (?:centre|center|company)",
+    RX_FLAGS,
+)
+SALARY_RX = re.compile(
+    r"(\d{1,3}(?:[ .,]?\d{3})+|\d+)\s*(тыс\.?|к\b|000)?\s*(руб|₽|р\b|\$|usd|долл|доллар|евро|€|дирхам|aed)", RX_FLAGS
+)
 
 
 def detect_country(text: str) -> str | None:
@@ -137,7 +166,7 @@ def _quote(text: str, m: re.Match, width: int = 20) -> str:
     return q if len(q) <= 110 else q[:107] + "…"
 
 
-SALARY_PREFIX_RX = re.compile(r"(\$|€|£|usd|eur)\s?(\d{1,3}(?:[ ,.]?\d{3})+|\d+)", I)
+SALARY_PREFIX_RX = re.compile(r"(\$|€|£|usd|eur)\s?(\d{1,3}(?:[ ,.]?\d{3})+|\d+)", RX_FLAGS)
 
 
 def _salary_too_high(text: str) -> re.Match | None:
@@ -180,7 +209,11 @@ def detect_flags(text: str, *, has_identifiers: bool = False) -> tuple[list[tupl
         found.append(("no_company", None))
         codes.add("no_company")
 
-    if "no_license" not in codes and not has_official and not re.search(r"лиценз|иҷозатнома|licen[cs]e", text, I):
+    if (
+        "no_license" not in codes
+        and not has_official
+        and not re.search(r"лиценз|иҷозатнома|licen[cs]e", text, RX_FLAGS)
+    ):
         m = INTERMEDIARY_RX.search(text)
         if m and ("prepayment" in codes or "no_company" in codes):
             found.append(("no_license", _quote(text, m)))
@@ -189,8 +222,10 @@ def detect_flags(text: str, *, has_identifiers: bool = False) -> tuple[list[tupl
     country = detect_country(text)
     money_flags = codes & {"prepayment", "no_license", "paid_info", "refund_promise"}
     exclusive_channel = country == "KR"  # EPS: only the state AEA may send workers (Korea MoU, para. 3)
-    if country in AGREEMENT_COUNTRIES and not has_official and (
-        money_flags or (exclusive_channel and (has_identifiers or codes))
+    if (
+        country in AGREEMENT_COUNTRIES
+        and not has_official
+        and (money_flags or (exclusive_channel and (has_identifiers or codes)))
     ):
         found.append(("bypass_official_channel", None))
     return found, country
@@ -221,7 +256,7 @@ def build_questions(codes: list[str], lang: str, n: int = 4) -> list[str]:
             break
         if k not in keys:
             keys.append(k)
-    return [texts.question(k, lang) for k in keys[:max(3, min(n, 5))]]
+    return [texts.question(k, lang) for k in keys[: max(3, min(n, 5))]]
 
 
 def analyze(text: str, lang: str, *, has_identifiers: bool = False, legal_label=None) -> Analysis:

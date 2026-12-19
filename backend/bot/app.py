@@ -33,7 +33,9 @@ def looks_like_identifier(text: str) -> bool:
         return False
     if text.startswith("@") or "t.me/" in text:
         return True
-    return sum(c.isdigit() for c in text) >= 9   # phone or card
+    return sum(c.isdigit() for c in text) >= 9  # phone or card
+
+
 ERROR_KEYS = {429: "rate_limited", 413: "too_large", 0: "unavailable", 502: "unavailable", 504: "unavailable"}
 
 
@@ -66,7 +68,7 @@ class OneSafeBot:
         self.api = api
         self.salt = salt.encode()
         self.langs = LangStore(state_path)
-        self.waiting_number: set[str] = set()   # users who pressed "Check a number"
+        self.waiting_number: set[str] = set()  # users who pressed "Check a number"
         self.offset = 0
 
     # ------------------------------------------------------------ helpers
@@ -77,7 +79,7 @@ class OneSafeBot:
         if saved := self.langs.get(uid):
             return saved
         code = (tg_lang or "")[:2]
-        return code if code in ("ru",) else DEFAULT_LANG   # Telegram in Russian → ru, else Tajik
+        return code if code in ("ru",) else DEFAULT_LANG  # Telegram in Russian → ru, else Tajik
 
     @staticmethod
     def _error_text(lang: str, exc: ApiError, *, voice: bool = False) -> str:
@@ -119,8 +121,9 @@ class OneSafeBot:
         uid = self.uid(msg["from"]["id"])
         lang = self.lang_of(uid, msg["from"].get("language_code"))
         text = (msg.get("text") or msg.get("caption") or "").strip()
-        log.info("message kind=%s", next((k for k in ("photo", "voice", "audio", "document", "text") if k in msg),
-                                        "other"))
+        log.info(
+            "message kind=%s", next((k for k in ("photo", "voice", "audio", "document", "text") if k in msg), "other")
+        )
 
         if text.startswith("/"):
             cmd = text.split()[0].split("@")[0].lower()
@@ -194,16 +197,24 @@ class OneSafeBot:
             typing.cancel()
         if mid:
             try:
-                await self.tg.call("editMessageText", chat_id=chat_id, message_id=mid, text=text[:4096],
-                                   parse_mode="HTML", reply_markup=markup, link_preview_options={"is_disabled": True})
+                await self.tg.call(
+                    "editMessageText",
+                    chat_id=chat_id,
+                    message_id=mid,
+                    text=text[:4096],
+                    parse_mode="HTML",
+                    reply_markup=markup,
+                    link_preview_options={"is_disabled": True},
+                )
                 return
             except TelegramError as exc:
                 log.info("Edit failed (%s); sending a new message", exc)
         await self.tg.send(chat_id, text, markup)
 
     async def check_text(self, chat_id: int, uid: str, lang: str, text: str) -> None:
-        await self._progress(chat_id, lang, lambda: self.api.check(uid, lang, text=text),
-                             lambda res: fmt.check_message(res, lang))
+        await self._progress(
+            chat_id, lang, lambda: self.api.check(uid, lang, text=text), lambda res: fmt.check_message(res, lang)
+        )
 
     async def check_photo(self, chat_id: int, uid: str, lang: str, msg: dict, caption: str) -> None:
         if "photo" in msg:
@@ -224,8 +235,9 @@ class OneSafeBot:
                 return t("photo_unreadable", lang), None
             return fmt.check_message(res, lang)
 
-        await self._progress(chat_id, lang, lambda: self.api.check(uid, lang, text=caption or None,
-                                                                   image=(data, mime)), render)
+        await self._progress(
+            chat_id, lang, lambda: self.api.check(uid, lang, text=caption or None, image=(data, mime)), render
+        )
 
     async def check_voice(self, chat_id: int, uid: str, lang: str, msg: dict) -> None:
         media = msg.get("voice") or msg.get("audio")
@@ -233,10 +245,13 @@ class OneSafeBot:
         data = await self.tg.download(media["file_id"], MAX_AUDIO)
         if data is None:
             return await self.tg.send(chat_id, t("too_large", lang))
-        await self._progress(chat_id, lang,
-                             lambda: self.api.voice(uid, lang, data, media.get("mime_type") or "audio/ogg"),
-                             lambda res: fmt.check_message(res, lang, transcript=res.get("extracted_text")),
-                             voice=True)
+        await self._progress(
+            chat_id,
+            lang,
+            lambda: self.api.voice(uid, lang, data, media.get("mime_type") or "audio/ogg"),
+            lambda res: fmt.check_message(res, lang, transcript=res.get("extracted_text")),
+            voice=True,
+        )
 
     async def check_identifier(self, chat_id: int, uid: str, lang: str, value: str, *, quiet: bool) -> bool:
         """True if answered. quiet: not an identifier → say nothing (caller runs a full check)."""
@@ -293,8 +308,12 @@ class OneSafeBot:
                 except ApiError as exc:
                     return await self._error(chat_id, lang, exc)
                 try:  # remove the channel buttons so the report is not sent twice
-                    await self.tg.call("editMessageReplyMarkup", chat_id=chat_id, message_id=msg.get("message_id"),
-                                       reply_markup={"inline_keyboard": []})
+                    await self.tg.call(
+                        "editMessageReplyMarkup",
+                        chat_id=chat_id,
+                        message_id=msg.get("message_id"),
+                        reply_markup={"inline_keyboard": []},
+                    )
                 except TelegramError:
                     pass
                 await self.tg.send(chat_id, f"✅ {res.get('message', '')}\n{t('report_done', lang)}")
@@ -315,8 +334,10 @@ class OneSafeBot:
         me = await self.tg.call("getMe")
         await self.tg.call("deleteWebhook", drop_pending_updates=False)
         for lang_code, lang in (("", "tg"), ("ru", "ru"), ("en", "en")):
-            cmds = [{"command": "start", "description": {"tg": "Оғоз", "ru": "Начать", "en": "Start"}[lang]},
-                    {"command": "lang", "description": {"tg": "Забон", "ru": "Язык", "en": "Language"}[lang]}]
+            cmds = [
+                {"command": "start", "description": {"tg": "Оғоз", "ru": "Начать", "en": "Start"}[lang]},
+                {"command": "lang", "description": {"tg": "Забон", "ru": "Язык", "en": "Language"}[lang]},
+            ]
             try:
                 await self.tg.call("setMyCommands", commands=cmds, language_code=lang_code or None)
             except TelegramError:
@@ -324,8 +345,9 @@ class OneSafeBot:
         return me
 
     async def poll_once(self, timeout: int = 30) -> list[dict]:
-        updates = await self.tg.call("getUpdates", offset=self.offset or None, timeout=timeout,
-                                     allowed_updates=["message", "callback_query"])
+        updates = await self.tg.call(
+            "getUpdates", offset=self.offset or None, timeout=timeout, allowed_updates=["message", "callback_query"]
+        )
         if updates:
             self.offset = updates[-1]["update_id"] + 1
         return updates

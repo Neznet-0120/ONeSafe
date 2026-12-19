@@ -6,12 +6,12 @@ import asyncio
 import json
 import logging
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Query, Request
 
 from app.config import settings
-from app.db import get_db, utcnow, vec_to_blob
+from app.db import get_db, transaction, utcnow, vec_to_blob
 from app.deps import client_ip, norm_lang, rate_limit
 from app.errors import ApiError
 from app.schemas import IdentifierInfo, IdentifierMatch, ReportCreate, ReportCreated
@@ -50,24 +50,21 @@ async def _embed_report_later(report_id: int, text: str) -> None:
     vec = await llm.embed_one(text)
     if vec is None:
         return
-    await get_db().execute("UPDATE reports SET embedding = ? WHERE id = ?", (vec_to_blob(vec), report_id))
-    await get_db().commit()
+    async with transaction() as db:
+        await db.execute("UPDATE reports SET embedding = ? WHERE id = ?", (vec_to_blob(vec), report_id))
     report_index.set_embedding(report_id, vec)
 
 
-@router.post("/api/reports", response_model=ReportCreated, status_code=201,
-             dependencies=[Depends(rate_limit("reports", 10))], summary="Create an anonymous fraud report")
+@router.post(
+    "/api/reports",
+    response_model=ReportCreated,
+    status_code=201,
+    dependencies=[Depends(rate_limit("reports", 10))],
+    summary="Create an anonymous fraud report",
+)
 async def create_report(body: ReportCreate, request: Request):
     lang = body.lang or norm_lang(request.query_params.get("lang") or request.cookies.get("lang"), default="ru")
     db = get_db()
-
-    # Daily cap per IP: one person cannot flood the base (or push a number to "high") alone.
-    reporter_hash, ip_hash = reporter_hashes(request)
-    since = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    row = await (await db.execute("SELECT COUNT(*) AS n FROM reports WHERE ip_hash = ? AND created_at >= ?",
-                                  (ip_hash, since))).fetchone()
-    if row["n"] >= settings.REPORTS_PER_IP_DAY:
-        raise ApiError(429, "rate_limited", lang=lang)
 
     country = None
     if body.country:
@@ -85,8 +82,11 @@ async def create_report(body: ReportCreate, request: Request):
 
     ad_text = mask_cards(body.ad_text) if body.ad_text else None
     if body.check_id is not None:
-        row = await (await db.execute("SELECT input_text, extracted_text, identifiers_json FROM checks WHERE id = ?",
-                                      (body.check_id,))).fetchone()
+        row = await (
+            await db.execute(
+                "SELECT input_text, extracted_text, identifiers_json FROM checks WHERE id = ?", (body.check_id,)
+            )
+        ).fetchone()
         if not row:
             raise ApiError(404, "not_found", lang=lang)
         # Identifiers the body did not give are taken from the check (cards are never sent to the
@@ -105,16 +105,28 @@ async def create_report(body: ReportCreate, request: Request):
     seen: set[str] = set()
     idents = [i for i in idents if not (i.value_hash in seen or seen.add(i.value_hash))]
 
+    reporter_hash, ip_hash = reporter_hashes(request)
+    since = (datetime.now(UTC) - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
     created_at = utcnow()
-    cur = await db.execute(
-        """INSERT INTO reports (created_at, check_id, scheme_type, country, channel, ad_text, lang, reporter_hash, ip_hash)
-           VALUES (?,?,?,?,?,?,?,?,?)""",
-        (created_at, body.check_id, body.scheme_type, country, body.channel, ad_text, lang, reporter_hash, ip_hash))
-    report_id = cur.lastrowid
-    await db.executemany(
-        "INSERT INTO identifiers (report_id, kind, value_hash, display) VALUES (?,?,?,?)",
-        [(report_id, i.kind, i.value_hash, i.display) for i in idents])
-    await db.commit()
+    async with transaction() as tx:
+        # Daily cap per IP, checked in the same transaction as the insert so parallel requests can't slip past it.
+        row = await (
+            await tx.execute(
+                "SELECT COUNT(*) AS n FROM reports WHERE ip_hash = ? AND created_at >= ?", (ip_hash, since)
+            )
+        ).fetchone()
+        if row["n"] >= settings.REPORTS_PER_IP_DAY:
+            raise ApiError(429, "rate_limited", lang=lang)
+        cur = await tx.execute(
+            """INSERT INTO reports (created_at, check_id, scheme_type, country, channel, ad_text, lang,
+                                    reporter_hash, ip_hash) VALUES (?,?,?,?,?,?,?,?,?)""",
+            (created_at, body.check_id, body.scheme_type, country, body.channel, ad_text, lang, reporter_hash, ip_hash),
+        )
+        report_id = cur.lastrowid
+        await tx.executemany(
+            "INSERT INTO identifiers (report_id, kind, value_hash, display) VALUES (?,?,?,?)",
+            [(report_id, i.kind, i.value_hash, i.display) for i in idents],
+        )
 
     report_index.add(report_id, created_at, body.scheme_type, country, ad_text, None)
     if ad_text and llm.available:
@@ -123,14 +135,20 @@ async def create_report(body: ReportCreate, request: Request):
         task.add_done_callback(_background.discard)
 
     matches = await lookup_identifiers(idents)
-    return ReportCreated(report_id=report_id, message=texts.REPORT_THANKS[lang], created_at=created_at,
-                         identifiers=matches)
+    return ReportCreated(
+        report_id=report_id, message=texts.REPORT_THANKS[lang], created_at=created_at, identifiers=matches
+    )
 
 
-@router.get("/api/identifier", response_model=IdentifierInfo, dependencies=[Depends(rate_limit("identifier", 60))],
-            summary="Check a phone / card / @username / link before paying")
-async def check_identifier(request: Request, value: str = Query(..., min_length=1, max_length=300),
-                           lang: str | None = Query(None)):
+@router.get(
+    "/api/identifier",
+    response_model=IdentifierInfo,
+    dependencies=[Depends(rate_limit("identifier", 60))],
+    summary="Check a phone / card / @username / link before paying",
+)
+async def check_identifier(
+    request: Request, value: str = Query(..., min_length=1, max_length=300), lang: str | None = Query(None)
+):
     lang = norm_lang(lang or request.cookies.get("lang"), default="ru")
     ident = classify(value)
     if ident is None:
@@ -138,8 +156,13 @@ async def check_identifier(request: Request, value: str = Query(..., min_length=
     count, last, schemes = await identifier_info(ident)
     risk, advice = identifier_level(count)
     return IdentifierInfo(
-        kind=ident.kind, display=ident.display, reports_count=count, last_report_at=last,
-        schemes=[s for s in schemes if s], risk_level=risk, advice=texts.IDENTIFIER_ADVICE[advice][lang],
+        kind=ident.kind,
+        display=ident.display,
+        reports_count=count,
+        last_report_at=last,
+        schemes=[s for s in schemes if s],
+        risk_level=risk,
+        advice=texts.IDENTIFIER_ADVICE[advice][lang],
     )
 
 

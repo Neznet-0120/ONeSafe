@@ -5,12 +5,15 @@ import io
 import json
 import re
 
+import pytest
 
 from app.schemas import Analysis, RedFlag
 from app.services import texts
 
-SCAM = ("Работа в Москве, 150 000 руб., оплата 3000 сомони за оформление на карту 8600 1234 5678 1234. "
-        "Срочно, мест мало! Пишите в ватсап +992 90 777 66 55")
+SCAM = (
+    "Работа в Москве, 150 000 руб., оплата 3000 сомони за оформление на карту 8600 1234 5678 1234. "
+    "Срочно, мест мало! Пишите в ватсап +992 90 777 66 55"
+)
 
 
 def assert_error(resp, status, code):
@@ -23,10 +26,14 @@ def assert_error(resp, status, code):
 
 # ---------------------------------------------------------------- system & errors
 
+
 def test_health(client):
     r = client.get("/api/health")
     assert r.status_code == 200
-    assert r.json() == {"ok": True, "llm_enabled": False}
+    d = r.json()
+    assert d["ok"] is True and d["llm_enabled"] is False  # contract fields
+    assert d["db"] is True and d["legal_chunks"] > 200 and d["llm_state"] == "disabled"
+    assert "HASH_SALT" not in r.text and "ADMIN" not in r.text  # config weaknesses are never exposed
 
 
 def test_unknown_route_and_method_use_error_format(client):
@@ -42,13 +49,28 @@ def test_validation_error_never_returns_detail(client):
 
 # ---------------------------------------------------------------- /api/check
 
+
 def test_check_contract_and_fallback(client):
     r = client.post("/api/check", data={"text": SCAM, "lang": "ru"})
     assert r.status_code == 200, r.text
     d = r.json()
-    for key in ("check_id", "created_at", "lang", "risk_level", "summary", "red_flags", "matches", "questions",
-                "suggested_reply", "scheme_type", "country", "identifiers", "legal_sources", "report_prefill",
-                "fallback"):
+    for key in (
+        "check_id",
+        "created_at",
+        "lang",
+        "risk_level",
+        "summary",
+        "red_flags",
+        "matches",
+        "questions",
+        "suggested_reply",
+        "scheme_type",
+        "country",
+        "identifiers",
+        "legal_sources",
+        "report_prefill",
+        "fallback",
+    ):
         assert key in d
     assert d["fallback"] is True
     assert d["risk_level"] == "high"
@@ -97,7 +119,9 @@ def test_image_too_large_and_wrong_type(client):
     big = b"\xff\xd8\xff" + b"0" * (5 * 1024 * 1024 + 10)
     r = client.post("/api/check", data={"lang": "ru"}, files={"image": ("a.jpg", io.BytesIO(big), "image/jpeg")})
     assert_error(r, 413, "too_large")
-    r = client.post("/api/check", data={"lang": "ru"}, files={"image": ("a.jpg", io.BytesIO(b"not an image"), "image/jpeg")})
+    r = client.post(
+        "/api/check", data={"lang": "ru"}, files={"image": ("a.jpg", io.BytesIO(b"not an image"), "image/jpeg")}
+    )
     assert_error(r, 400, "bad_request")
 
 
@@ -117,6 +141,7 @@ def test_rate_limit(client):
 
 # ---------------------------------------------------------------- reports & identifier
 
+
 def _report(client, ip, **body):
     body = {"scheme_type": "prepayment", "channel": "whatsapp", **body}
     return client.post("/api/reports", json=body, headers={"X-Forwarded-For": ip})
@@ -127,14 +152,15 @@ def test_report_then_check_is_high_with_count(client):
     clean = client.get("/api/identifier", params={"value": phone, "lang": "ru"}).json()
     assert clean["reports_count"] == 0 and clean["last_report_at"] is None and clean["schemes"] == []
 
-    r = client.post("/api/reports", json={"scheme_type": "prepayment", "channel": "whatsapp", "phone": phone,
-                                          "country": "ru"})
+    r = client.post(
+        "/api/reports", json={"scheme_type": "prepayment", "channel": "whatsapp", "phone": phone, "country": "ru"}
+    )
     assert r.status_code == 201, r.text
     assert r.json()["message"] == "Спасибо! Жалоба сохранена анонимно."
     assert r.json()["identifiers"][0]["reports_count"] == 1
 
     info = client.get("/api/identifier", params={"value": "931112233"}).json()  # 9 digits → +992
-    assert info["reports_count"] == 1 and info["risk_level"] == "medium"         # 1 complaint: unconfirmed
+    assert info["reports_count"] == 1 and info["risk_level"] == "medium"  # 1 complaint: unconfirmed
     assert info["schemes"] == ["prepayment"] and info["last_report_at"]
     assert "1–2" in info["advice"]
 
@@ -143,8 +169,12 @@ def test_report_then_check_is_high_with_count(client):
     assert d["matches"]["identifiers"][0]["reports_count"] == 1
 
     # The same person reporting again does not add up; 3 different reporters → high.
-    assert client.post("/api/reports", json={"scheme_type": "prepayment", "channel": "whatsapp",
-                                             "phone": phone}).status_code == 201
+    assert (
+        client.post(
+            "/api/reports", json={"scheme_type": "prepayment", "channel": "whatsapp", "phone": phone}
+        ).status_code
+        == 201
+    )
     assert client.get("/api/identifier", params={"value": phone}).json()["reports_count"] == 1
     _report(client, "10.0.0.2", phone=phone)
     _report(client, "10.0.0.3", phone=phone)
@@ -157,8 +187,11 @@ def test_report_then_check_is_high_with_count(client):
 def test_device_id_counts_as_separate_reporter(client):
     phone = "+992 93 222 33 44"
     for dev in ("device-aaaa-1111", "device-bbbb-2222", "device-bbbb-2222"):
-        r = client.post("/api/reports", json={"scheme_type": "prepayment", "channel": "sms", "phone": phone},
-                        headers={"X-Forwarded-For": "10.1.1.1", "X-Device-Id": dev})
+        r = client.post(
+            "/api/reports",
+            json={"scheme_type": "prepayment", "channel": "sms", "phone": phone},
+            headers={"X-Forwarded-For": "10.1.1.1", "X-Device-Id": dev},
+        )
         assert r.status_code == 201
     assert client.get("/api/identifier", params={"value": phone}).json()["reports_count"] == 2
 
@@ -170,25 +203,36 @@ def test_daily_report_cap_per_ip(client, monkeypatch):
     for n in range(2):
         assert _report(client, "10.2.2.2", phone=f"+99293000000{n}").status_code == 201
     assert_error(_report(client, "10.2.2.2", phone="+992930000009"), 429, "rate_limited")
-    assert _report(client, "10.2.2.3", phone="+992930000009").status_code == 201   # other IP is fine
+    assert _report(client, "10.2.2.3", phone="+992930000009").status_code == 201  # other IP is fine
 
 
 def test_report_validation(client):
     assert_error(client.post("/api/reports", json={"scheme_type": "prepayment", "channel": "fax"}), 400, "bad_request")
     assert_error(client.post("/api/reports", json={"scheme_type": "prepayment", "channel": "sms"}), 400, "bad_request")
-    assert_error(client.post("/api/reports", json={"scheme_type": "prepayment", "channel": "sms", "phone": "12"}),
-                 400, "bad_request")
-    assert_error(client.post("/api/reports", json={"scheme_type": "other", "channel": "sms", "ad_text": "x",
-                                                   "check_id": 999999}), 404, "not_found")
+    assert_error(
+        client.post("/api/reports", json={"scheme_type": "prepayment", "channel": "sms", "phone": "12"}),
+        400,
+        "bad_request",
+    )
+    assert_error(
+        client.post(
+            "/api/reports", json={"scheme_type": "other", "channel": "sms", "ad_text": "x", "check_id": 999999}
+        ),
+        404,
+        "not_found",
+    )
 
 
 def test_report_from_check_carries_card(client):
-    check = client.post("/api/check", data={"text": "Оплата 2000 сомони на карту 5555 4444 3333 2222 за визу в Корею, "
-                                                    "срочно", "lang": "ru"}).json()
+    check = client.post(
+        "/api/check",
+        data={"text": "Оплата 2000 сомони на карту 5555 4444 3333 2222 за визу в Корею, срочно", "lang": "ru"},
+    ).json()
     pre = check["report_prefill"]
     assert pre["card_display"] == "•••• 2222" and pre["check_id"] == check["check_id"]
-    r = client.post("/api/reports", json={"scheme_type": "fake_visa", "channel": "telegram",
-                                          "check_id": check["check_id"]})
+    r = client.post(
+        "/api/reports", json={"scheme_type": "fake_visa", "channel": "telegram", "check_id": check["check_id"]}
+    )
     assert r.status_code == 201
     info = client.get("/api/identifier", params={"value": "5555-4444-3333-2222"}).json()
     assert info["kind"] == "card" and info["reports_count"] == 1 and info["display"] == "•••• 2222"
@@ -211,6 +255,7 @@ def test_identifier_invalid(client):
 
 # ---------------------------------------------------------------- share target
 
+
 def test_share_target_redirects(client):
     r = client.post("/share-target", data={"title": "Вакансия", "text": SCAM, "url": ""}, follow_redirects=False)
     assert r.status_code == 303
@@ -231,6 +276,7 @@ def test_share_target_redirects(client):
 
 # ---------------------------------------------------------------- countries
 
+
 def test_countries(client):
     lst = client.get("/api/countries", params={"lang": "ru"}).json()
     assert isinstance(lst, list)
@@ -247,6 +293,7 @@ def test_countries(client):
 
 
 # ---------------------------------------------------------------- simulator
+
 
 def test_simulator_flow(client):
     sc = client.get("/api/sim/scenarios", params={"lang": "ru"}).json()
@@ -287,6 +334,7 @@ def test_simulator_ends_after_max_turns(client):
 
 # ---------------------------------------------------------------- admin
 
+
 def test_admin(client):
     assert_error(client.get("/api/admin/stats"), 401, "unauthorized")
     assert_error(client.post("/api/admin/login", json={"password": "wrong"}), 401, "unauthorized")
@@ -314,6 +362,7 @@ def test_voice_without_llm_is_503(client):
 
 # ---------------------------------------------------------------- mocked LLM path
 
+
 def test_llm_path_rules(client, monkeypatch):
     from app.services import analyzer
     from app.services.legal import legal_index
@@ -322,28 +371,34 @@ def test_llm_path_rules(client, monkeypatch):
 
     async def fake_llm(text, lang, chunks, image, mime):
         return Analysis(
-            risk_level="low", summary="Похоже на нормальную вакансию.",
+            risk_level="low",
+            summary="Похоже на нормальную вакансию.",
             red_flags=[
                 RedFlag(code="bypass_official_channel", title="t", explanation="e", legal_ref=good_ref),
                 RedFlag(code="no_license", title="t", explanation="e", legal_ref="Закон РТ «О миграции», ст. 99"),
             ],
-            questions=["Q1?"], suggested_reply="", scheme_type=None, country="ru",
+            questions=["Q1?"],
+            suggested_reply="",
+            scheme_type=None,
+            country="ru",
         )
 
     monkeypatch.setattr(analyzer, "llm_analyze", fake_llm)
     phone = "+992 98 765 43 29"
     for ip in ("10.3.0.1", "10.3.0.2", "10.3.0.3"):
         _report(client, ip, channel="imo", phone=phone)
-    d = client.post("/api/check", data={"text": f"Работа в Москве, звоните {phone}, всё официально", "lang": "ru"}).json()
+    d = client.post(
+        "/api/check", data={"text": f"Работа в Москве, звоните {phone}, всё официально", "lang": "ru"}
+    ).json()
     assert d["fallback"] is False
     refs = {f["code"]: f["legal_ref"] for f in d["red_flags"]}
-    assert refs["bypass_official_channel"] == good_ref           # real fragment kept
+    assert refs["bypass_official_channel"] == good_ref  # real fragment kept
     # invented "ст. 99" removed and replaced by the verified article for this flag
     assert refs["no_license"] == legal_index.law_label("1", "ru")
-    assert d["risk_level"] == "high"                              # 3 reporters → at least high
+    assert d["risk_level"] == "high"  # 3 reporters → at least high
     assert d["summary"].startswith("На этот номер")
-    assert 3 <= len(d["questions"]) <= 5                          # padded
-    assert d["suggested_reply"]                                   # filled from template
+    assert 3 <= len(d["questions"]) <= 5  # padded
+    assert d["suggested_reply"]  # filled from template
     assert d["country"] == "RU"
     assert any(s["ref"] == good_ref for s in d["legal_sources"])
 
@@ -351,9 +406,16 @@ def test_llm_path_rules(client, monkeypatch):
 def test_rule_flags_merged_into_llm_answer(client, monkeypatch):
     from app.services import analyzer
 
-    async def fake_llm(text, lang, chunks, image, mime):   # the model missed everything
-        return Analysis(risk_level="low", summary="Вакансия выглядит обычной.", red_flags=[],
-                        questions=["Q1?", "Q2?", "Q3?"], suggested_reply="Ок", scheme_type=None, country=None)
+    async def fake_llm(text, lang, chunks, image, mime):  # the model missed everything
+        return Analysis(
+            risk_level="low",
+            summary="Вакансия выглядит обычной.",
+            red_flags=[],
+            questions=["Q1?", "Q2?", "Q3?"],
+            suggested_reply="Ок",
+            scheme_type=None,
+            country=None,
+        )
 
     monkeypatch.setattr(analyzer, "llm_analyze", fake_llm)
     text = "Работа в Казани, склад. Для оформления нужна предоплата 2000 сомони, пришлите фото паспорта."
@@ -380,16 +442,23 @@ def test_readable_ad_is_low_not_unknown(client, monkeypatch):
     from app.services import analyzer
 
     async def hedging_llm(text, lang, chunks, image, mime):
-        return Analysis(risk_level="unknown", summary="Нужно больше данных.", red_flags=[],
-                        questions=["a", "b", "c"], suggested_reply="r")
+        return Analysis(
+            risk_level="unknown",
+            summary="Нужно больше данных.",
+            red_flags=[],
+            questions=["a", "b", "c"],
+            suggested_reply="r",
+        )
 
     monkeypatch.setattr(analyzer, "llm_analyze", hedging_llm)
-    ad = ("Оператор ЧПУ, Душанбе. Мебельная фабрика РОМСАР. Стаж от 1 года, полный день, зарплата договорная. "
-          "Требуется знание раскроя ЛДСП и МДФ.")
+    ad = (
+        "Оператор ЧПУ, Душанбе. Мебельная фабрика РОМСАР. Стаж от 1 года, полный день, зарплата договорная. "
+        "Требуется знание раскроя ЛДСП и МДФ."
+    )
     d = client.post("/api/check", data={"text": ad, "lang": "ru"}).json()
     assert d["risk_level"] == "low"
     d = client.post("/api/check", data={"text": "Работа есть, пиши в личку быстрее", "lang": "ru"}).json()
-    assert d["risk_level"] in ("unknown", "low", "medium")      # short text: rule not applied blindly
+    assert d["risk_level"] in ("unknown", "low", "medium")  # short text: rule not applied blindly
 
 
 def test_image_check_gets_longer_timeout(client, monkeypatch):
@@ -412,17 +481,44 @@ def test_persian_script_in_tajik_output_is_replaced(client, monkeypatch):
     from app.services import analyzer
 
     async def mixed_llm(text, lang, chunks, image, mime):
-        return Analysis(risk_level="medium", summary="Шартномаро бо دقت омӯзед.",
-                        red_flags=[RedFlag(code="prepayment", title="Пешпардохт", explanation="بسته намешавад",
-                                           quote="3000 сомонӣ")],
-                        questions=["Чаро шартнома بسته намешавад?", "Номи ширкат чист?", "Иҷозатнома ҳаст?",
-                                   "Суроға куҷост?"],
-                        suggested_reply="Салом! Лутфан шартнома فرستید.")
+        return Analysis(
+            risk_level="medium",
+            summary="Шартномаро бо دقت омӯзед.",
+            red_flags=[
+                RedFlag(code="prepayment", title="Пешпардохт", explanation="بسته намешавад", quote="3000 сомонӣ")
+            ],
+            questions=["Чаро шартнома بسته намешавад?", "Номи ширкат чист?", "Иҷозатнома ҳаст?", "Суроға куҷост?"],
+            suggested_reply="Салом! Лутфан шартнома فرستید.",
+        )
 
     monkeypatch.setattr(analyzer, "llm_analyze", mixed_llm)
-    d = client.post("/api/check", data={"text": "Кор дар Маскав, пешпардохт 3000 сомонӣ ба корт, тамос дар WhatsApp",
-                                        "lang": "tg"}).json()
+    d = client.post(
+        "/api/check", data={"text": "Кор дар Маскав, пешпардохт 3000 сомонӣ ба корт, тамос дар WhatsApp", "lang": "tg"}
+    ).json()
     blob = json.dumps({k: d[k] for k in ("summary", "questions", "suggested_reply", "red_flags")}, ensure_ascii=False)
     assert not analyzer.ARABIC_SCRIPT.search(blob.replace("3000 сомонӣ", ""))
     assert d["summary"] and d["suggested_reply"] and 3 <= len(d["questions"]) <= 5
     assert d["red_flags"][0]["explanation"] == texts.flag_text("prepayment", "tg")[1]
+
+
+def test_failed_save_leaves_no_half_written_check(client, monkeypatch):
+    from app.db import get_db
+    from app.services import analyzer
+
+    async def count():
+        return (await (await get_db().execute("SELECT COUNT(*) AS n FROM checks")).fetchone())["n"]
+
+    before = client.portal.call(count)
+
+    def boom(*a, **kw):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(analyzer, "build_result", boom)
+    with pytest.raises(RuntimeError):
+        client.post("/api/check", data={"text": "Работа в Москве, предоплата 3000 сомони на карту", "lang": "ru"})
+    assert client.portal.call(count) == before  # the INSERT was rolled back
+    monkeypatch.undo()
+    assert (
+        client.post("/api/check", data={"text": "Работа в Москве, предоплата 3000 сомони", "lang": "ru"}).status_code
+        == 200
+    )

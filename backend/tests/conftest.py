@@ -5,17 +5,19 @@ from pathlib import Path
 
 # Configure BEFORE the app is imported: isolated DB, no real LLM, known secrets.
 _tmp = tempfile.mkdtemp(prefix="onesafe-test-")
-os.environ.update({
-    "DB_PATH": str(Path(_tmp) / "test.db"),
-    "LLM_DISABLED": "1",
-    "GEMINI_API_KEY": "",
-    "ADMIN_PASSWORD": "test-pass",
-    "HASH_SALT": "test-salt",
-    "FRONTEND_DIR": str(Path(_tmp) / "no-frontend"),
-    "RATE_LIMIT_PER_MIN": "20",
-    "REPORTS_PER_IP_DAY": "1000",   # all tests share one client IP; the cap has its own test
-    "COMPLAINTS_HIGH": "3",
-})
+os.environ.update(
+    {
+        "DB_PATH": str(Path(_tmp) / "test.db"),
+        "LLM_DISABLED": "1",
+        "GEMINI_API_KEY": "",
+        "ADMIN_PASSWORD": "test-pass",
+        "HASH_SALT": "test-salt",
+        "FRONTEND_DIR": str(Path(_tmp) / "no-frontend"),
+        "RATE_LIMIT_PER_MIN": "20",
+        "REPORTS_PER_IP_DAY": "1000",  # all tests share one client IP; the cap has its own test
+        "COMPLAINTS_HIGH": "3",
+    }
+)
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import pytest  # noqa: E402

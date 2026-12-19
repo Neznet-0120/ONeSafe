@@ -63,15 +63,19 @@ def main() -> int:
             ok = res["risk_level"] == item["expect"]
             ids = ", ".join(f"{m['display']}×{m['reports_count']}" for m in res["matches"]["identifiers"]) or "-"
             flags = ",".join(f["code"] for f in res["red_flags"]) or "-"
-            print(f"{'OK ' if ok and not res['fallback'] else '!! '}{item['id']:<16} risk={res['risk_level']:<7} "
-                  f"(expected {item['expect']}) fallback={res['fallback']} {res['_ms']} ms  "
-                  f"flags={flags}  complaints={ids}")
+            print(
+                f"{'OK ' if ok and not res['fallback'] else '!! '}{item['id']:<16} risk={res['risk_level']:<7} "
+                f"(expected {item['expect']}) fallback={res['fallback']} {res['_ms']} ms  "
+                f"flags={flags}  complaints={ids}"
+            )
             problems += (not ok) or res["fallback"]
 
         r = client.get(f"{base}/api/identifier", params={"value": demo["demo_phone"], "lang": "ru"})
         info = r.json()
-        print(f"Demo number {info.get('display')}: reports_count={info.get('reports_count')} "
-              f"risk={info.get('risk_level')}")
+        print(
+            f"Demo number {info.get('display')}: reports_count={info.get('reports_count')} "
+            f"risk={info.get('risk_level')}"
+        )
         problems += info.get("risk_level") != "high"
 
     print("All set." if not problems else f"{problems} item(s) need attention (re-run, or check .env / seed).")

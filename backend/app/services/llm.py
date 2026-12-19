@@ -17,7 +17,8 @@ import asyncio
 import copy
 import logging
 import time
-from typing import Any, Sequence, TypeVar
+from collections.abc import Sequence
+from typing import Any, TypeVar
 
 import numpy as np
 from pydantic import BaseModel, ValidationError
@@ -28,6 +29,7 @@ log = logging.getLogger("onesafe.llm")
 
 T = TypeVar("T", bound=BaseModel)
 COOLDOWN_S = 45.0
+TIMEOUTS_TO_TRIP = 2  # one slow answer (a big screenshot) must not switch every user to the fallback
 
 
 class LLMError(Exception):
@@ -66,6 +68,9 @@ class GeminiClient:
         self._clients: dict[str, Any] = {}
         self._down_until = 0.0
         self._no_thinking: set[str] = set()  # models that rejected thinking_config
+        self._timeouts_in_row = 0
+        self.last_ok_at: float | None = None  # time.time() of the last successful call (for /api/health)
+        self.last_error: str | None = None
 
     # ------------------------------------------------------------ plumbing
     @property
@@ -84,7 +89,8 @@ class GeminiClient:
             self._clients[key] = genai.Client(
                 api_key=key,
                 http_options=types.HttpOptions(
-                    timeout=int(max(settings.LLM_TIMEOUT_S, settings.LLM_IMAGE_TIMEOUT_S) * 1000)),
+                    timeout=int(max(settings.LLM_TIMEOUT_S, settings.LLM_IMAGE_TIMEOUT_S) * 1000)
+                ),
             )
         return self._clients[key]
 
@@ -95,9 +101,16 @@ class GeminiClient:
         self._down_until = time.monotonic() + COOLDOWN_S
         log.warning("LLM unavailable (%s); using fallback for %.0fs", reason, COOLDOWN_S)
 
+    @property
+    def state(self) -> str:
+        if not self.enabled:
+            return "disabled"
+        return "ok" if self.available else "cooling_down"
+
     def reset(self) -> None:
         self._down_until = 0.0
         self._no_thinking = set()
+        self._timeouts_in_row = 0
 
     async def _call(self, fn_name: str, *, timeout: float | None = None, **kwargs) -> Any:
         """Call client.aio.models.<fn_name> with timeout and backup-key failover on 429."""
@@ -112,14 +125,20 @@ class GeminiClient:
         while i < len(keys):
             fn = getattr(self._client(keys[i]).aio.models, fn_name)
             try:
-                return await asyncio.wait_for(fn(**kwargs), timeout=timeout or settings.LLM_TIMEOUT_S)
+                result = await asyncio.wait_for(fn(**kwargs), timeout=timeout or settings.LLM_TIMEOUT_S)
+                self._timeouts_in_row = 0
+                self.last_ok_at = time.time()
+                return result
             except genai_errors.APIError as exc:
                 last_exc = exc
                 cfg = kwargs.get("config")
                 if exc.code == 400 and getattr(cfg, "thinking_config", None) is not None:
                     # Not every model accepts thinking_budget (e.g. Gemini 3.x): drop it for good and retry.
-                    log.warning("Model %s rejected thinking_config; retrying without it. Clear LLM_THINKING_BUDGET "
-                                "in .env to silence this.", kwargs.get("model"))
+                    log.warning(
+                        "Model %s rejected thinking_config; retrying without it. Clear LLM_THINKING_BUDGET "
+                        "in .env to silence this.",
+                        kwargs.get("model"),
+                    )
                     self._no_thinking.add(kwargs.get("model"))
                     kwargs["config"] = cfg.model_copy(update={"thinking_config": None})
                     continue
@@ -134,14 +153,20 @@ class GeminiClient:
                     i += 1
                     continue
                 log.warning("Gemini API error %s (%s): %s", exc.code, kwargs.get("model"), str(exc)[:300])
+                self.last_error = f"api {exc.code}"
                 if exc.code in (401, 403):
                     self._trip(f"auth error {exc.code}")
                     raise LLMError(f"api error {exc.code}") from exc
                 raise LLMError(f"api error {exc.code}", next_model=True) from exc
-            except (asyncio.TimeoutError, TimeoutError) as exc:
-                self._trip("timeout")
+            except TimeoutError as exc:
+                self._timeouts_in_row += 1
+                self.last_error = "timeout"
+                if self._timeouts_in_row >= TIMEOUTS_TO_TRIP:
+                    self._trip(f"{self._timeouts_in_row} timeouts in a row")
+                    self._timeouts_in_row = 0
                 raise LLMError("timeout") from exc
-            except Exception as exc:  # network errors, DNS, SSL…
+            except Exception as exc:  # network errors, DNS, SSL… → most likely offline
+                self.last_error = type(exc).__name__
                 self._trip(type(exc).__name__)
                 raise LLMError(str(exc)) from exc
         raise LLMError(f"all keys failed: {last_exc}")
@@ -193,8 +218,7 @@ class GeminiClient:
             msgs = list(contents)
             config = self._config(model=model, system=system, schema=schema, temperature=temperature)
             for attempt in range(2):
-                resp = await self._call("generate_content", model=model, contents=msgs, config=config,
-                                        timeout=timeout)
+                resp = await self._call("generate_content", model=model, contents=msgs, config=config, timeout=timeout)
                 text = (getattr(resp, "text", None) or "").strip()
                 try:
                     return schema.model_validate_json(_strip_fences(text))
@@ -208,8 +232,9 @@ class GeminiClient:
 
         return await self._over_models(run)
 
-    async def generate_text(self, contents: Sequence[Any], *, system: str | None = None,
-                            temperature: float = 0.0) -> str:
+    async def generate_text(
+        self, contents: Sequence[Any], *, system: str | None = None, temperature: float = 0.0
+    ) -> str:
         async def run(model: str) -> str:
             config = self._config(model=model, system=system, schema=None, temperature=temperature)
             resp = await self._call("generate_content", model=model, contents=list(contents), config=config)
@@ -225,8 +250,9 @@ class GeminiClient:
         cfg = types.EmbedContentConfig(task_type=task_type, output_dimensionality=settings.EMBED_DIM)
         items = [t[:8000] if t else " " for t in texts]
         for start in range(0, len(items), 100):
-            resp = await self._call("embed_content", model=settings.EMBED_MODEL,
-                                    contents=items[start:start + 100], config=cfg)
+            resp = await self._call(
+                "embed_content", model=settings.EMBED_MODEL, contents=items[start : start + 100], config=cfg
+            )
             for e in resp.embeddings:
                 v = np.asarray(e.values, dtype=np.float32)
                 n = float(np.linalg.norm(v))

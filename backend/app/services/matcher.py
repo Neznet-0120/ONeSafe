@@ -23,8 +23,9 @@ class ReportIndex:
 
     async def load(self) -> None:
         db = get_db()
-        rows = await (await db.execute(
-            "SELECT id, created_at, scheme_type, country, ad_text, embedding FROM reports")).fetchall()
+        rows = await (
+            await db.execute("SELECT id, created_at, scheme_type, country, ad_text, embedding FROM reports")
+        ).fetchall()
         self.semantic = SemanticIndex(settings.EMBED_DIM)
         self.lexical = LexicalIndex()
         self.meta = {}
@@ -42,8 +43,15 @@ class ReportIndex:
             preview = text[:80] + ("…" if len(text) > 80 else "")
         self.meta[rid] = {"created_at": created_at, "scheme_type": scheme, "country": country, "preview": preview}
 
-    def add(self, rid: int, created_at: str, scheme: str, country: str | None, text: str | None,
-            embedding: np.ndarray | None) -> None:
+    def add(
+        self,
+        rid: int,
+        created_at: str,
+        scheme: str,
+        country: str | None,
+        text: str | None,
+        embedding: np.ndarray | None,
+    ) -> None:
         self._meta(rid, created_at, scheme, country, text)
         self.lexical.add(rid, text)
         self.semantic.add(rid, embedding)
@@ -66,8 +74,16 @@ class ReportIndex:
             m = self.meta.get(rid)
             if not m:
                 continue
-            out.append(SimilarReport(report_id=rid, similarity=round(min(s, 1.0), 3), scheme_type=m["scheme_type"],
-                                     country=m["country"], ad_text_preview=m["preview"], created_at=m["created_at"]))
+            out.append(
+                SimilarReport(
+                    report_id=rid,
+                    similarity=round(min(s, 1.0), 3),
+                    scheme_type=m["scheme_type"],
+                    country=m["country"],
+                    ad_text_preview=m["preview"],
+                    created_at=m["created_at"],
+                )
+            )
         return out
 
 
@@ -83,23 +99,37 @@ async def lookup_identifiers(idents: list[Identifier]) -> list[IdentifierMatch]:
     db = get_db()
     out: list[IdentifierMatch] = []
     for ident in idents:
-        row = await (await db.execute(
-            """SELECT COUNT(DISTINCT COALESCE(r.reporter_hash, 'r' || r.id)) AS n, MAX(r.created_at) AS last
+        row = await (
+            await db.execute(
+                """SELECT COUNT(DISTINCT COALESCE(r.reporter_hash, 'r' || r.id)) AS n, MAX(r.created_at) AS last
                FROM identifiers i JOIN reports r ON r.id = i.report_id
-               WHERE i.value_hash = ?""", (ident.value_hash,))).fetchone()
+               WHERE i.value_hash = ?""",
+                (ident.value_hash,),
+            )
+        ).fetchone()
         if row and row["n"]:
-            out.append(IdentifierMatch(kind=ident.kind, display=ident.display,
-                                       reports_count=row["n"], last_reported_at=row["last"]))
+            out.append(
+                IdentifierMatch(
+                    kind=ident.kind, display=ident.display, reports_count=row["n"], last_reported_at=row["last"]
+                )
+            )
     return out
 
 
 async def identifier_info(ident: Identifier) -> tuple[int, str | None, list[str]]:
     db = get_db()
-    row = await (await db.execute(
-        """SELECT COUNT(DISTINCT COALESCE(r.reporter_hash, 'r' || r.id)) AS n, MAX(r.created_at) AS last
+    row = await (
+        await db.execute(
+            """SELECT COUNT(DISTINCT COALESCE(r.reporter_hash, 'r' || r.id)) AS n, MAX(r.created_at) AS last
            FROM identifiers i JOIN reports r ON r.id = i.report_id WHERE i.value_hash = ?""",
-        (ident.value_hash,))).fetchone()
-    schemes = await (await db.execute(
-        """SELECT r.scheme_type, COUNT(*) AS c FROM identifiers i JOIN reports r ON r.id = i.report_id
-           WHERE i.value_hash = ? GROUP BY r.scheme_type ORDER BY c DESC""", (ident.value_hash,))).fetchall()
+            (ident.value_hash,),
+        )
+    ).fetchone()
+    schemes = await (
+        await db.execute(
+            """SELECT r.scheme_type, COUNT(*) AS c FROM identifiers i JOIN reports r ON r.id = i.report_id
+           WHERE i.value_hash = ? GROUP BY r.scheme_type ORDER BY c DESC""",
+            (ident.value_hash,),
+        )
+    ).fetchall()
     return (row["n"] or 0), row["last"], [s["scheme_type"] for s in schemes]

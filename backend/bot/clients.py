@@ -21,8 +21,9 @@ class TelegramError(Exception):
 
 
 class Telegram:
-    def __init__(self, token: str, *, transport: httpx.AsyncBaseTransport | None = None,
-                 base: str = "https://api.telegram.org") -> None:
+    def __init__(
+        self, token: str, *, transport: httpx.AsyncBaseTransport | None = None, base: str = "https://api.telegram.org"
+    ) -> None:
         self.token = token
         self.base = base
         self.http = httpx.AsyncClient(timeout=httpx.Timeout(45.0, connect=10.0), transport=transport)
@@ -44,15 +45,24 @@ class Telegram:
         try:
             data = r.json()
         except ValueError:
-            raise TelegramError(f"HTTP {r.status_code}", r.status_code)
+            raise TelegramError(f"HTTP {r.status_code}", r.status_code) from None
         if not data.get("ok"):
-            raise TelegramError(data.get("description", "error"), data.get("error_code", r.status_code),
-                                (data.get("parameters") or {}).get("retry_after"))
+            raise TelegramError(
+                data.get("description", "error"),
+                data.get("error_code", r.status_code),
+                (data.get("parameters") or {}).get("retry_after"),
+            )
         return data["result"]
 
     async def send(self, chat_id: int, text: str, markup: dict | None = None) -> Any:
-        return await self.call("sendMessage", chat_id=chat_id, text=text[:4096], parse_mode="HTML",
-                               reply_markup=markup, link_preview_options={"is_disabled": True})
+        return await self.call(
+            "sendMessage",
+            chat_id=chat_id,
+            text=text[:4096],
+            parse_mode="HTML",
+            reply_markup=markup,
+            link_preview_options={"is_disabled": True},
+        )
 
     async def download(self, file_id: str, max_bytes: int) -> bytes | None:
         """File bytes, or None when the file is larger than max_bytes."""
@@ -82,8 +92,9 @@ class OneSafeApi:
     """Calls the ONeSafe backend on behalf of one Telegram user (client_id = HMAC of the user id)."""
 
     def __init__(self, base_url: str, bot_key: str, *, transport: httpx.AsyncBaseTransport | None = None) -> None:
-        self.http = httpx.AsyncClient(base_url=base_url.rstrip("/"), timeout=httpx.Timeout(60.0, connect=5.0),
-                                      transport=transport)
+        self.http = httpx.AsyncClient(
+            base_url=base_url.rstrip("/"), timeout=httpx.Timeout(60.0, connect=5.0), transport=transport
+        )
         self.bot_key = bot_key
 
     async def close(self) -> None:
@@ -96,7 +107,7 @@ class OneSafeApi:
         try:
             r = await self.http.request(method, url, headers=self._headers(client_id), **kw)
         except httpx.HTTPError:
-            raise ApiError(0, "unavailable")
+            raise ApiError(0, "unavailable") from None
         if r.status_code >= 400:
             try:
                 code = r.json()["error"]["code"]
@@ -109,8 +120,9 @@ class OneSafeApi:
         r = await self.http.get("/api/health")
         return r.json()
 
-    async def check(self, client_id: str, lang: str, text: str | None = None,
-                    image: tuple[bytes, str] | None = None) -> dict:
+    async def check(
+        self, client_id: str, lang: str, text: str | None = None, image: tuple[bytes, str] | None = None
+    ) -> dict:
         data = {"lang": lang}
         if text:
             data["text"] = text
@@ -118,8 +130,9 @@ class OneSafeApi:
         return await self._req("POST", "/api/check", client_id, data=data, files=files)
 
     async def voice(self, client_id: str, lang: str, audio: bytes, mime: str) -> dict:
-        return await self._req("POST", "/api/voice", client_id, data={"lang": lang},
-                               files={"audio": ("voice", audio, mime)})
+        return await self._req(
+            "POST", "/api/voice", client_id, data={"lang": lang}, files={"audio": ("voice", audio, mime)}
+        )
 
     async def get_check(self, client_id: str, check_id: int) -> dict:
         return await self._req("GET", f"/api/checks/{check_id}", client_id)
@@ -128,8 +141,13 @@ class OneSafeApi:
         return await self._req("GET", "/api/identifier", client_id, params={"value": value, "lang": lang})
 
     async def report(self, client_id: str, lang: str, check: dict, channel: str) -> dict:
-        body = {"check_id": check["check_id"], "scheme_type": check.get("scheme_type") or "other",
-                "country": check.get("country"), "channel": channel, "lang": lang}
+        body = {
+            "check_id": check["check_id"],
+            "scheme_type": check.get("scheme_type") or "other",
+            "country": check.get("country"),
+            "channel": channel,
+            "lang": lang,
+        }
         return await self._req("POST", "/api/reports", client_id, json=body)
 
     async def country(self, client_id: str, lang: str, code: str) -> dict:

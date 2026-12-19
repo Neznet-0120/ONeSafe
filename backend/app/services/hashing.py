@@ -19,8 +19,8 @@ TG_LINK_RE = re.compile(r"^(?:t\.me|telegram\.me|telegram\.dog)/(?:s/)?([A-Za-z0
 
 @dataclass(frozen=True)
 class Identifier:
-    kind: str          # phone / card / username / url
-    value: str         # normalized value (for cards: never persisted or returned)
+    kind: str  # phone / card / username / url
+    value: str  # normalized value (for cards: never persisted or returned)
     value_hash: str
     display: str
 
@@ -35,16 +35,36 @@ def digits(value: str) -> str:
 
 def normalize_phone(raw: str) -> str | None:
     d = digits(raw)
-    if len(d) == 11 and d.startswith("8"):          # Russian domestic 8XXXXXXXXXX
+    if len(d) == 11 and d.startswith("8"):  # Russian domestic 8XXXXXXXXXX
         d = "7" + d[1:]
-    if len(d) == 9:                                   # Tajik local number
+    if len(d) == 9:  # Tajik local number
         d = "992" + d
     if not 10 <= len(d) <= 13:
         return None
     return d
 
 
-COUNTRY_CODES = ("992", "998", "996", "993", "994", "995", "971", "974", "965", "375", "82", "81", "86", "90", "91", "98", "49", "32", "7")
+COUNTRY_CODES = (
+    "992",
+    "998",
+    "996",
+    "993",
+    "994",
+    "995",
+    "971",
+    "974",
+    "965",
+    "375",
+    "82",
+    "81",
+    "86",
+    "90",
+    "91",
+    "98",
+    "49",
+    "32",
+    "7",
+)
 
 
 def phone_display(norm: str) -> str:

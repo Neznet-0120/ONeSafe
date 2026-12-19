@@ -17,7 +17,7 @@ def short(text: str | None, limit: int = 260) -> str:
         return text
     cut = text[:limit]
     end = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
-    return cut[:end + 1] if end > limit // 3 else cut.rstrip() + "…"
+    return cut[: end + 1] if end > limit // 3 else cut.rstrip() + "…"
 
 
 def inline(rows: list[list[tuple[str, str]]]) -> dict:
@@ -27,8 +27,10 @@ def inline(rows: list[list[tuple[str, str]]]) -> dict:
 def main_menu(lang: str) -> dict:
     """Persistent big buttons under the input field: no commands to remember."""
     return {
-        "keyboard": [[{"text": t("btn_check", lang)}, {"text": t("btn_number", lang)}],
-                     [{"text": t("btn_help", lang)}, {"text": t("btn_lang", lang)}]],
+        "keyboard": [
+            [{"text": t("btn_check", lang)}, {"text": t("btn_number", lang)}],
+            [{"text": t("btn_help", lang)}, {"text": t("btn_lang", lang)}],
+        ],
         "resize_keyboard": True,
         "is_persistent": True,
     }
@@ -39,9 +41,11 @@ def lang_keyboard() -> dict:
 
 
 def channel_keyboard(check_id: int, lang: str) -> dict:
-    rows = [[(label, f"rc:{check_id}:{code}") for code, label in CHANNELS[:2]],
-            [(label, f"rc:{check_id}:{code}") for code, label in CHANNELS[2:]] + [(t("btn_other", lang),
-                                                                                    f"rc:{check_id}:other")]]
+    rows = [
+        [(label, f"rc:{check_id}:{code}") for code, label in CHANNELS[:2]],
+        [(label, f"rc:{check_id}:{code}") for code, label in CHANNELS[2:]]
+        + [(t("btn_other", lang), f"rc:{check_id}:other")],
+    ]
     return inline(rows)
 
 
@@ -56,8 +60,10 @@ def check_message(res: dict, lang: str, transcript: str | None = None) -> tuple[
     if summary and risk != "unknown":
         parts.append(escape(summary))
 
-    evidence = [t("complaints", lang, display=escape(m["display"]), n=m["reports_count"])
-                for m in (res.get("matches") or {}).get("identifiers", [])]
+    evidence = [
+        t("complaints", lang, display=escape(m["display"]), n=m["reports_count"])
+        for m in (res.get("matches") or {}).get("identifiers", [])
+    ]
     similar = (res.get("matches") or {}).get("similar_reports") or []
     if similar:
         evidence.append(t("similar", lang, n=len(similar)))

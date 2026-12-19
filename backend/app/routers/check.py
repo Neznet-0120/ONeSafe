@@ -26,8 +26,12 @@ def _clip(v: str | None, n: int) -> str | None:
     return v[:n] if v else None
 
 
-@router.post("/api/check", response_model=CheckResult, dependencies=[Depends(rate_limit("check"))],
-             summary="Check a job offer (text / link / screenshot)")
+@router.post(
+    "/api/check",
+    response_model=CheckResult,
+    dependencies=[Depends(rate_limit("check"))],
+    summary="Check a job offer (text / link / screenshot)",
+)
 async def check(
     request: Request,
     text: str | None = Form(None),
@@ -53,8 +57,13 @@ async def get_check_result(check_id: int):
     return result
 
 
-@router.post("/share-target", include_in_schema=True, status_code=303, tags=["check"],
-             summary="Android Web Share Target (multipart: title, text, url, image|files) → 303 redirect")
+@router.post(
+    "/share-target",
+    include_in_schema=True,
+    status_code=303,
+    tags=["check"],
+    summary="Android Web Share Target (multipart: title, text, url, image|files) → 303 redirect",
+)
 async def share_target(request: Request):
     """Never returns 500: any problem redirects to the check screen with ?error=1."""
     lang = norm_lang(request.cookies.get("lang"), default="tg")
@@ -78,30 +87,37 @@ async def share_target(request: Request):
         result = await run_check(text=text, url=None, image=img, image_mime=mime, lang=lang, source="share")
         request.state.fallback = result.fallback
         return RedirectResponse(f"/#/result/{result.check_id}", status_code=303)
-    except Exception:  # noqa: BLE001 — the share flow must never show a server error page
+    except Exception:
         log.exception("share-target failed")
         return RedirectResponse("/#/check?error=1", status_code=303)
 
 
-@router.post("/api/voice", response_model=CheckResult, dependencies=[Depends(rate_limit("check"))],
-             summary="Voice message → text → check")
+@router.post(
+    "/api/voice",
+    response_model=CheckResult,
+    dependencies=[Depends(rate_limit("check"))],
+    summary="Voice message → text → check",
+)
 async def voice(request: Request, audio: UploadFile = File(...), lang: str | None = Form(None)):
     lang = norm_lang(lang or request.query_params.get("lang") or request.cookies.get("lang"))
     data, mime = await read_audio(audio, lang)
     if not llm.available:
         raise ApiError(503, "ai_unavailable", lang=lang)
     try:
-        transcript = await llm.generate_text([
-            "Transcribe this voice message verbatim in its original language (Tajik, Russian or other). "
-            "Return only the transcript text, nothing else.",
-            llm.image_part(data, mime),  # Part.from_bytes works for any media type
-        ])
-    except LLMError:
-        raise ApiError(503, "ai_unavailable", lang=lang)
+        transcript = await llm.generate_text(
+            [
+                "Transcribe this voice message verbatim in its original language (Tajik, Russian or other). "
+                "Return only the transcript text, nothing else.",
+                llm.image_part(data, mime),  # Part.from_bytes works for any media type
+            ]
+        )
+    except LLMError as exc:
+        raise ApiError(503, "ai_unavailable", lang=lang) from exc
     transcript = _clip(transcript, MAX_TEXT)
     if not transcript:
         raise ApiError(400, "bad_request", lang=lang, message_key="empty_input")
-    result = await run_check(text=transcript, url=None, image=None, image_mime=None, lang=lang, source="voice",
-                             transcript=transcript)
+    result = await run_check(
+        text=transcript, url=None, image=None, image_mime=None, lang=lang, source="voice", transcript=transcript
+    )
     request.state.fallback = result.fallback
     return result

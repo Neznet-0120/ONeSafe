@@ -23,9 +23,18 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from app.config import settings
-from app.db import get_db, utcnow, vec_to_blob
-from app.schemas import (Analysis, CheckResult, ExtractedIdentifier, IdentifierMatch, LegalSource, Matches,
-                         RedFlag, ReportPrefill, SimilarReport)
+from app.db import get_db, transaction, utcnow, vec_to_blob
+from app.schemas import (
+    Analysis,
+    CheckResult,
+    ExtractedIdentifier,
+    IdentifierMatch,
+    LegalSource,
+    Matches,
+    RedFlag,
+    ReportPrefill,
+    SimilarReport,
+)
 from app.services import fallback, texts
 from app.services.countries import agreement_countries_text
 from app.services.extractor import extract, mask_cards
@@ -44,12 +53,23 @@ ARABIC_SCRIPT = re.compile(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFE
 
 def _readable(s: str | None) -> str | None:
     """None if the model text contains Arabic-script characters (then a template is used instead)."""
-    return None if s and ARABIC_SCRIPT.search(s) else s   # characters of offer text (typed or read from a screenshot) that are enough to judge
+    return (
+        None if s and ARABIC_SCRIPT.search(s) else s
+    )  # characters of offer text (typed or read from a screenshot) that are enough to judge
+
+
 RISK_ORDER = {"unknown": 0, "low": 1, "medium": 2, "high": 3}
 CACHE_TTL_S = settings.LLM_CACHE_TTL_MIN * 60
 # Rule flags precise enough to add to a Gemini answer when the model missed them.
-MERGE_CODES = {"prepayment", "passport_request", "refund_promise", "paid_info", "no_contract", "urgency",
-               "messenger_only"}
+MERGE_CODES = {
+    "prepayment",
+    "passport_request",
+    "refund_promise",
+    "paid_info",
+    "no_contract",
+    "urgency",
+    "messenger_only",
+}
 
 _PROMPT_CACHE: dict[str, str] = {}
 _cache: dict[str, tuple[float, Analysis]] = {}
@@ -69,12 +89,13 @@ class PipelineResult:
     legal_chunks: list[Chunk]
     fallback: bool
     embedding: np.ndarray | None
-    text: str                       # text that was analysed (input + text from screenshot)
+    text: str  # text that was analysed (input + text from screenshot)
     extracted_text: str | None = None
     legal_sources: list[LegalSource] = field(default_factory=list)
 
 
 # ---------------------------------------------------------------- cache
+
 
 def _cache_key(lang: str, text: str, image: bytes | None) -> str:
     h = hashlib.sha256(f"{lang}\x00{text}".encode())
@@ -104,22 +125,26 @@ def clear_cache() -> None:
 
 # ---------------------------------------------------------------- LLM call
 
+
 def build_prompt(text: str, lang: str, chunks: list[Chunk]) -> str:
     example = legal_index.law_label("17", lang)
     # .replace (not .format): user text may contain braces.
-    return (load_prompt("analyze.txt")
-            .replace("{lang_name}", texts.LANG_NAMES[lang])
-            .replace("{example_ref}", example)
-            .replace("{ref_1}", legal_index.law_label("1", lang))
-            .replace("{ref_17}", legal_index.law_label("17", lang))
-            .replace("{ref_18}", legal_index.law_label("18", lang))
-            .replace("{countries}", agreement_countries_text())
-            .replace("{legal_chunks}", legal_index.format_for_prompt(chunks, lang))
-            .replace("{text}", text or "(текст отсутствует, см. изображение)"))
+    return (
+        load_prompt("analyze.txt")
+        .replace("{lang_name}", texts.LANG_NAMES[lang])
+        .replace("{example_ref}", example)
+        .replace("{ref_1}", legal_index.law_label("1", lang))
+        .replace("{ref_17}", legal_index.law_label("17", lang))
+        .replace("{ref_18}", legal_index.law_label("18", lang))
+        .replace("{countries}", agreement_countries_text())
+        .replace("{legal_chunks}", legal_index.format_for_prompt(chunks, lang))
+        .replace("{text}", text or "(текст отсутствует, см. изображение)")
+    )
 
 
-async def llm_analyze(text: str, lang: str, chunks: list[Chunk], image: bytes | None,
-                      image_mime: str | None) -> Analysis:
+async def llm_analyze(
+    text: str, lang: str, chunks: list[Chunk], image: bytes | None, image_mime: str | None
+) -> Analysis:
     key = _cache_key(lang, text, image)
     cached = _cache_get(key)
     if cached:
@@ -127,13 +152,13 @@ async def llm_analyze(text: str, lang: str, chunks: list[Chunk], image: bytes | 
     contents: list = [build_prompt(text, lang, chunks)]
     if image:
         contents.append(llm.image_part(image, image_mime or "image/jpeg"))
-    result = await llm.generate_json(contents, Analysis,
-                                     timeout=settings.LLM_IMAGE_TIMEOUT_S if image else None)
+    result = await llm.generate_json(contents, Analysis, timeout=settings.LLM_IMAGE_TIMEOUT_S if image else None)
     _cache_put(key, result)
     return result
 
 
 # ---------------------------------------------------------------- rules (spec 5.1 step 5)
+
 
 def _country_code(value: str | None) -> str | None:
     if not value:
@@ -168,8 +193,17 @@ def complaint_count(matches: Matches) -> int:
     return max(ids, len(matches.similar_reports))
 
 
-def apply_rules(a: Analysis, *, lang: str, text: str, has_image: bool, chunks: list[Chunk],
-                matches: Matches, identifiers: list[Identifier], used_fallback: bool) -> Analysis:
+def apply_rules(
+    a: Analysis,
+    *,
+    lang: str,
+    text: str,
+    has_image: bool,
+    chunks: list[Chunk],
+    matches: Matches,
+    identifiers: list[Identifier],
+    used_fallback: bool,
+) -> Analysis:
     merged = 0
     if not used_fallback:
         a, merged = merge_rule_flags(a, text, lang, bool(identifiers))
@@ -182,20 +216,22 @@ def apply_rules(a: Analysis, *, lang: str, text: str, has_image: bool, chunks: l
             continue
         seen.add(f.code)
         quote = mask_cards(f.quote.strip()) if f.quote and f.quote.strip() else None
-        if used_fallback:
-            ref = f.legal_ref  # fallback cites only verified law articles
-        else:
-            ref = legal_index.validate_ref(f.legal_ref, allowed, lang)
+        # The fallback cites only verified law articles; model references are checked against the passed fragments.
+        ref = f.legal_ref if used_fallback else legal_index.validate_ref(f.legal_ref, allowed, lang)
         if ref is None:
             ref = _law_ref(f.code, lang)  # verified law article for no_license / bypass / paid_info
         update = {"quote": quote[:160] if quote else None, "legal_ref": ref}
-        if not (_readable(f.title) and _readable(f.explanation)):   # quotes may be in any script, texts not
+        if not (_readable(f.title) and _readable(f.explanation)):  # quotes may be in any script, texts not
             update["title"], update["explanation"] = texts.flag_text(f.code, lang)
         flags.append(f.model_copy(update=update))
-    a = a.model_copy(update={"red_flags": flags,
-                             "summary": _readable(a.summary) or "",
-                             "suggested_reply": _readable(a.suggested_reply) or "",
-                             "questions": [q for q in a.questions if _readable(q)]})
+    a = a.model_copy(
+        update={
+            "red_flags": flags,
+            "summary": _readable(a.summary) or "",
+            "suggested_reply": _readable(a.suggested_reply) or "",
+            "questions": [q for q in a.questions if _readable(q)],
+        }
+    )
 
     risk = a.risk_level
     summary = a.summary.strip() or texts.SUMMARIES[risk][lang]
@@ -221,8 +257,11 @@ def apply_rules(a: Analysis, *, lang: str, text: str, has_image: bool, chunks: l
     # Complaints in the DB: COMPLAINTS_HIGH+ distinct reporters → not below high; 1–2 → not below medium.
     n = complaint_count(matches)
     if n:
-        floor, note = ("high", texts.MATCH_NOTE[lang]) if n >= settings.COMPLAINTS_HIGH \
+        floor, note = (
+            ("high", texts.MATCH_NOTE[lang])
+            if n >= settings.COMPLAINTS_HIGH
             else ("medium", texts.MATCH_NOTE_WEAK[lang])
+        )
         if RISK_ORDER[risk] < RISK_ORDER[floor]:
             risk = floor
             if a.risk_level in ("low", "unknown") or not flags:
@@ -241,14 +280,16 @@ def apply_rules(a: Analysis, *, lang: str, text: str, has_image: bool, chunks: l
     scheme = a.scheme_type or (fallback.guess_scheme(codes, text) if flags else None)
     country = _country_code(a.country) or fallback.detect_country(text)
 
-    return a.model_copy(update={
-        "risk_level": risk,
-        "summary": summary,
-        "questions": questions,
-        "suggested_reply": a.suggested_reply.strip() or texts.SUGGESTED_REPLY[lang],
-        "scheme_type": scheme,
-        "country": country,
-    })
+    return a.model_copy(
+        update={
+            "risk_level": risk,
+            "summary": summary,
+            "questions": questions,
+            "suggested_reply": a.suggested_reply.strip() or texts.SUGGESTED_REPLY[lang],
+            "scheme_type": scheme,
+            "country": country,
+        }
+    )
 
 
 def collect_sources(a: Analysis, chunks: list[Chunk], lang: str) -> list[LegalSource]:
@@ -264,8 +305,10 @@ def collect_sources(a: Analysis, chunks: list[Chunk], lang: str) -> list[LegalSo
 
 # ---------------------------------------------------------------- pipeline
 
-async def _embed_and_match(text: str, identifiers: list[Identifier], *, use_llm: bool,
-                           use_matches: bool) -> tuple[np.ndarray | None, Matches]:
+
+async def _embed_and_match(
+    text: str, identifiers: list[Identifier], *, use_llm: bool, use_matches: bool
+) -> tuple[np.ndarray | None, Matches]:
     """Embedding and identifier lookup run in parallel; then similar-report search."""
     emb_coro = llm.embed_one(text) if (use_llm and text) else _none()
     ids_coro = lookup_identifiers(identifiers) if use_matches else _empty()
@@ -274,8 +317,16 @@ async def _embed_and_match(text: str, identifiers: list[Identifier], *, use_llm:
     return embedding, Matches(similar_reports=similar, identifiers=id_matches)
 
 
-async def analyze(text: str | None, url: str | None, image: bytes | None, image_mime: str | None, lang: str,
-                  *, use_matches: bool = True, use_llm: bool = True) -> PipelineResult:
+async def analyze(
+    text: str | None,
+    url: str | None,
+    image: bytes | None,
+    image_mime: str | None,
+    lang: str,
+    *,
+    use_matches: bool = True,
+    use_llm: bool = True,
+) -> PipelineResult:
     raw = "\n".join(p.strip() for p in (text, url) if p and p.strip())
     # Card numbers are masked before analysis: never sent to the LLM, never quoted back.
     combined = mask_cards(raw) or ""
@@ -297,8 +348,9 @@ async def analyze(text: str | None, url: str | None, image: bytes | None, image_
             used_fallback = True
             analysis = fallback.analyze(combined, lang, legal_label=legal_index.law_label)
             if len(combined) < MIN_TEXT:
-                analysis = analysis.model_copy(update={"risk_level": "unknown",
-                                                       "summary": texts.SUMMARIES["unknown"][lang]})
+                analysis = analysis.model_copy(
+                    update={"risk_level": "unknown", "summary": texts.SUMMARIES["unknown"][lang]}
+                )
         extracted_raw = (analysis.extracted_text or "").strip() or None
         identifiers = extract("\n".join(p for p in (raw, extracted_raw) if p))
         extracted_text = mask_cards(extracted_raw)
@@ -308,14 +360,20 @@ async def analyze(text: str | None, url: str | None, image: bytes | None, image_
     else:
         identifiers = extract(raw)
         country_guess = fallback.detect_country(combined)
-        embedding, matches = await _embed_and_match(combined, identifiers, use_llm=use_llm and not short,
-                                                    use_matches=use_matches)
+        embedding, matches = await _embed_and_match(
+            combined, identifiers, use_llm=use_llm and not short, use_matches=use_matches
+        )
         chunks = legal_index.search(combined, embedding, lang, country=country_guess)
 
         analysis = None
         if short:
-            analysis = Analysis(risk_level="unknown", summary=texts.SUMMARIES["unknown"][lang], red_flags=[],
-                                questions=fallback.build_questions([], lang), suggested_reply=texts.SUGGESTED_REPLY[lang])
+            analysis = Analysis(
+                risk_level="unknown",
+                summary=texts.SUMMARIES["unknown"][lang],
+                red_flags=[],
+                questions=fallback.build_questions([], lang),
+                suggested_reply=texts.SUGGESTED_REPLY[lang],
+            )
         elif use_llm:
             try:
                 analysis = await llm_analyze(combined, lang, chunks, None, None)
@@ -323,15 +381,30 @@ async def analyze(text: str | None, url: str | None, image: bytes | None, image_
                 log.info("LLM failed: %s", exc)
         if analysis is None:
             used_fallback = True
-            analysis = fallback.analyze(combined, lang, has_identifiers=bool(identifiers),
-                                        legal_label=legal_index.law_label)
+            analysis = fallback.analyze(
+                combined, lang, has_identifiers=bool(identifiers), legal_label=legal_index.law_label
+            )
         text_for_rules = combined
 
-    analysis = apply_rules(analysis, lang=lang, text=text_for_rules, has_image=bool(image), chunks=chunks,
-                           matches=matches, identifiers=identifiers, used_fallback=used_fallback)
+    analysis = apply_rules(
+        analysis,
+        lang=lang,
+        text=text_for_rules,
+        has_image=bool(image),
+        chunks=chunks,
+        matches=matches,
+        identifiers=identifiers,
+        used_fallback=used_fallback,
+    )
     return PipelineResult(
-        analysis=analysis, matches=matches, identifiers=identifiers, legal_chunks=chunks,
-        fallback=used_fallback, embedding=embedding, text=text_for_rules, extracted_text=extracted_text,
+        analysis=analysis,
+        matches=matches,
+        identifiers=identifiers,
+        legal_chunks=chunks,
+        fallback=used_fallback,
+        embedding=embedding,
+        text=text_for_rules,
+        extracted_text=extracted_text,
         legal_sources=collect_sources(analysis, chunks, lang),
     )
 
@@ -346,50 +419,85 @@ async def _empty():
 
 # ---------------------------------------------------------------- persistence
 
+
 def _prefill(check_id: int, r: PipelineResult) -> ReportPrefill:
-    first = lambda kind: next((i for i in r.identifiers if i.kind == kind), None)  # noqa: E731
+    first = lambda kind: next((i for i in r.identifiers if i.kind == kind), None)
     phone, card = first("phone"), first("card")
     handle = first("username") or first("url")
     ad = mask_cards(r.text) or None
     return ReportPrefill(
-        check_id=check_id, scheme_type=r.analysis.scheme_type, country=r.analysis.country,
-        phone=phone.value if phone else None, username_or_url=handle.value if handle else None,
-        card_display=card.display if card else None, ad_text=ad[:5000] if ad else None,
+        check_id=check_id,
+        scheme_type=r.analysis.scheme_type,
+        country=r.analysis.country,
+        phone=phone.value if phone else None,
+        username_or_url=handle.value if handle else None,
+        card_display=card.display if card else None,
+        ad_text=ad[:5000] if ad else None,
     )
 
 
 def build_result(check_id: int, created_at: str, lang: str, r: PipelineResult) -> CheckResult:
     a = r.analysis
     return CheckResult(
-        check_id=check_id, created_at=created_at, lang=lang, risk_level=a.risk_level, summary=a.summary,
-        red_flags=a.red_flags, matches=r.matches, questions=a.questions, suggested_reply=a.suggested_reply,
-        scheme_type=a.scheme_type, country=a.country, extracted_text=mask_cards(r.extracted_text),
-        identifiers=[ExtractedIdentifier(kind=i.kind, display=i.display, value=None if i.kind == "card" else i.value)
-                     for i in r.identifiers],
-        legal_sources=r.legal_sources, report_prefill=_prefill(check_id, r), fallback=r.fallback,
+        check_id=check_id,
+        created_at=created_at,
+        lang=lang,
+        risk_level=a.risk_level,
+        summary=a.summary,
+        red_flags=a.red_flags,
+        matches=r.matches,
+        questions=a.questions,
+        suggested_reply=a.suggested_reply,
+        scheme_type=a.scheme_type,
+        country=a.country,
+        extracted_text=mask_cards(r.extracted_text),
+        identifiers=[
+            ExtractedIdentifier(kind=i.kind, display=i.display, value=None if i.kind == "card" else i.value)
+            for i in r.identifiers
+        ],
+        legal_sources=r.legal_sources,
+        report_prefill=_prefill(check_id, r),
+        fallback=r.fallback,
     )
 
 
-async def run_check(*, text: str | None, url: str | None, image: bytes | None, image_mime: str | None,
-                    lang: str, source: str, transcript: str | None = None) -> CheckResult:
+async def run_check(
+    *,
+    text: str | None,
+    url: str | None,
+    image: bytes | None,
+    image_mime: str | None,
+    lang: str,
+    source: str,
+    transcript: str | None = None,
+) -> CheckResult:
     """Analyse and persist. `transcript` (voice input) is returned as extracted_text."""
     r = await analyze(text, url, image, image_mime, lang)
     if transcript and not r.extracted_text:
         r.extracted_text = transcript
-    db = get_db()
     created_at = utcnow()
     input_text = mask_cards("\n".join(p for p in (text, url) if p)) or None
     ids_json = json.dumps([{"kind": i.kind, "value_hash": i.value_hash, "display": i.display} for i in r.identifiers])
-    cur = await db.execute(
-        """INSERT INTO checks (created_at, source, lang, input_text, extracted_text, risk_level, result_json,
-                               identifiers_json, embedding, fallback) VALUES (?,?,?,?,?,?,?,?,?,?)""",
-        (created_at, source, lang, input_text, mask_cards(r.extracted_text), r.analysis.risk_level, "{}",
-         ids_json, vec_to_blob(r.embedding), int(r.fallback)),
-    )
-    check_id = cur.lastrowid
-    result = build_result(check_id, created_at, lang, r)
-    await db.execute("UPDATE checks SET result_json = ? WHERE id = ?", (result.model_dump_json(), check_id))
-    await db.commit()
+    async with transaction() as db:
+        cur = await db.execute(
+            """INSERT INTO checks (created_at, source, lang, input_text, extracted_text, risk_level, result_json,
+                                   identifiers_json, embedding, fallback) VALUES (?,?,?,?,?,?,?,?,?,?)""",
+            (
+                created_at,
+                source,
+                lang,
+                input_text,
+                mask_cards(r.extracted_text),
+                r.analysis.risk_level,
+                "{}",
+                ids_json,
+                vec_to_blob(r.embedding),
+                int(r.fallback),
+            ),
+        )
+        check_id = cur.lastrowid
+        result = build_result(check_id, created_at, lang, r)
+        await db.execute("UPDATE checks SET result_json = ? WHERE id = ?", (result.model_dump_json(), check_id))
     return result
 
 

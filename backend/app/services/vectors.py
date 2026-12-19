@@ -60,7 +60,7 @@ def shingles(text: str) -> dict[int, float]:
     words = [re.sub(r"\d", "0", w) for w in WORD_RE.findall((text or "").lower())]
     words = [w for w in words if len(w) > 1]
     feats = Counter(words)
-    feats.update(f"{a} {b}" for a, b in zip(words, words[1:]))
+    feats.update(f"{a} {b}" for a, b in zip(words, words[1:], strict=False))
     vec = {zlib.crc32(f.encode()): 1.0 + math.log(c) for f, c in feats.items()}
     norm = math.sqrt(sum(v * v for v in vec.values())) or 1.0
     return {k: v / norm for k, v in vec.items()}

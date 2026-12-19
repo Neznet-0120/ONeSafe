@@ -1,0 +1,62 @@
+/* Панель IOM — десктопная вёрстка. Цвета — переменные из app.css. */
+
+body.admin { background: var(--surface); }
+
+.admin-header {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 0.625rem 1.5rem; background: var(--bg); border-bottom: 1px solid var(--border);
+}
+.logo-tag {
+  margin-left: 0.25rem; padding: 0.125rem 0.5rem; border-radius: 999px;
+  background: var(--brand-soft); color: var(--text); font-size: 0.8125rem; font-weight: 700; border: 1px solid var(--border);
+}
+body.admin .offline-banner { max-width: none; }
+
+.admin-main { max-width: 1240px; margin: 0 auto; padding: 1.5rem; }
+
+.login-card {
+  max-width: 400px; margin: 8vh auto 0; padding: 2rem; text-align: center;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 20px; box-shadow: var(--shadow);
+}
+.login-card img { margin: 0 auto 1rem; border-radius: 16px; }
+.login-card .form { text-align: left; margin-top: 1rem; }
+
+.dashboard { display: grid; gap: 1.25rem; }
+.dash-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.dash-head h1 { margin: 0; }
+.dash-head .btn-row .btn { flex: 0 0 auto; }
+
+.kpi-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+.kpi {
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 0.875rem; align-items: center;
+  padding: 1.25rem; border-radius: 18px; background: var(--bg); border: 1px solid var(--border);
+}
+.kpi-emoji { grid-row: 1 / 3; font-size: 2rem; width: 56px; height: 56px; border-radius: 14px; background: var(--brand-soft); display: flex; align-items: center; justify-content: center; }
+.kpi-value { font-size: 2rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.kpi-label { color: var(--text-muted); font-weight: 600; }
+
+.panel { background: var(--bg); border: 1px solid var(--border); border-radius: 18px; padding: 1.25rem; min-width: 0; }
+.panel h2 { font-size: 1.125rem; margin-bottom: 1rem; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+.chart-box { position: relative; width: 100%; }
+.chart-box > p { display: flex; align-items: center; justify-content: center; height: 100%; margin: 0; text-align: center; }
+
+.table-wrap { overflow-x: auto; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+.data-table th, .data-table td { padding: 0.625rem 0.5rem; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+.data-table th { color: var(--text-muted); font-weight: 700; font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.02em; white-space: nowrap; }
+.data-table tbody tr:hover { background: var(--surface); }
+.data-table td:first-child { white-space: nowrap; }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-weight: 700; }
+.preview-cell { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 320px; }
+
+@media (max-width: 960px) {
+  .grid-2 { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .admin-main { padding: 1rem; }
+  .admin-header { padding: 0.5rem 1rem; }
+  .logo-tag { display: none; }
+  .kpi-row { grid-template-columns: 1fr; }
+}

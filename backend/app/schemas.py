@@ -160,6 +160,52 @@ class ReportCreated(BaseModel):
 # ---------------------------------------------------------------- 4.5 identifier
 
 
+SignalLevel = Literal["high", "medium", "info"]
+PaySignalCode = Literal[
+    "reported",
+    "reported_weak",
+    "linked_scam",
+    "linked",
+    "many_lookups",
+    "card_invalid",
+    "card_national",
+    "card_international",
+    "card_foreign",
+    "personal_payment",
+    "cash_payment",
+    "no_contract",
+    "job_fee",
+    "visa_fee",
+    "no_license",
+    "agency_licensed",
+    "agency_expired",
+    "agency_not_found",
+    "agency_registry_unavailable",
+    "official_channel",
+]
+
+
+class PaySignal(BaseModel):
+    code: PaySignalCode
+    level: SignalLevel = Field(description="high / medium raise the verdict; info only explains")
+    title: str
+    explanation: str
+    legal_ref: str | None = None
+
+
+class LinkedIdentifier(BaseModel):
+    kind: IdentifierKind
+    display: str
+    reports_count: int
+
+
+class CardInfo(BaseModel):
+    valid: bool = Field(description="Luhn checksum passes")
+    system: str | None = Field(default=None, examples=["mir"])
+    system_name: str | None = Field(default=None, examples=["Мир"])
+    country: str | None = Field(default=None, description="ISO code for national card systems, else null")
+
+
 class IdentifierInfo(BaseModel):
     kind: IdentifierKind
     display: str
@@ -169,6 +215,56 @@ class IdentifierInfo(BaseModel):
     # extensions:
     risk_level: RiskLevel
     advice: str
+    linked: list[LinkedIdentifier] = Field(
+        default=[], description="Other reported details that appeared in the same complaints (top 3)"
+    )
+    lookups_recent: int = Field(default=0, description="Distinct OTHER people who checked it in the last days")
+    card: CardInfo | None = None
+    signals: list[PaySignal] = []
+
+
+PayTo = Literal["personal_card", "company_account", "cash", "unknown"]
+Purpose = Literal["job_place", "visa", "ticket", "medical", "documents", "other", "unknown"]
+YesNo = Literal["yes", "no", "unknown"]
+
+
+class PayCheckIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    value: str | None = Field(default=None, max_length=300, description="Card / phone / @username / link (optional)")
+    pay_to: PayTo = "unknown"
+    purpose: Purpose = "unknown"
+    contract: YesNo = Field(default="unknown", description="Signed written contract")
+    license: YesNo = Field(default="unknown", description="Saw the agency's licence")
+    country: str | None = Field(default=None, max_length=8, description="Destination, ISO code")
+    agency: str | None = Field(default=None, max_length=200, description="Agency name or licence number")
+    lang: Lang | None = None
+
+
+class AgencyMatch(BaseModel):
+    name: str
+    license_no: str | None = None
+    valid_until: str | None = None
+    phone: str | None = None
+    address: str | None = None
+    expired: bool = False
+
+
+class AgencyCheck(BaseModel):
+    query: str
+    status: Literal["licensed", "expired", "not_found", "registry_unavailable"]
+    matches: list[AgencyMatch] = []
+    source: str | None = None
+    updated: str | None = None
+
+
+class PayCheckResult(BaseModel):
+    risk_level: RiskLevel
+    summary: str
+    signals: list[PaySignal] = Field(description="Most serious first")
+    steps: list[str]
+    identifier: IdentifierInfo | None = None
+    agency: AgencyCheck | None = None
 
 
 # ---------------------------------------------------------------- 4.6–4.8 simulator

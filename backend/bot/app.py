@@ -14,6 +14,7 @@ import hmac
 import json
 import logging
 import re
+import time
 from pathlib import Path
 
 from bot import format as fmt
@@ -24,6 +25,7 @@ log = logging.getLogger("onesafe.bot")
 
 MAX_IMAGE = 5 * 1024 * 1024
 MAX_AUDIO = 10 * 1024 * 1024
+PAY_VALUE_TTL_S = 30 * 60  # how long the "personal card?" buttons stay answerable
 # A message that is only a phone / card / @name / link → "check before paying" instead of a full check.
 IDENT_RE = re.compile(r"[\d\s+()\-]{9,25}|@[A-Za-z][A-Za-z0-9_]{3,31}|(https?://)?t\.me/[A-Za-z0-9_/]+")
 
@@ -69,6 +71,8 @@ class OneSafeBot:
         self.salt = salt.encode()
         self.langs = LangStore(state_path)
         self.waiting_number: set[str] = set()  # users who pressed "Check a number"
+        # Last checked number per user, for the "personal card?" button (memory only, never written to disk).
+        self.pay_values: dict[str, tuple[str, float]] = {}
         self.offset = 0
 
     # ------------------------------------------------------------ helpers
@@ -265,7 +269,34 @@ class OneSafeBot:
             await self._error(chat_id, lang, exc)
             return True
         await self.tg.send(chat_id, fmt.identifier_message(info, lang))
+        if info.get("risk_level") != "high":  # the number alone is not enough: ask about the situation
+            self._remember_value(uid, value)
+            await self.tg.send(chat_id, t("pay_question", lang), fmt.pay_question_keyboard(lang))
         return True
+
+    def _remember_value(self, uid: str, value: str) -> None:
+        now = time.monotonic()
+        self.pay_values = {k: v for k, v in self.pay_values.items() if now - v[1] < PAY_VALUE_TTL_S}
+        self.pay_values[uid] = (value, now)
+
+    async def answer_pay_question(self, chat_id: int, uid: str, lang: str, answer: str, message_id: int | None) -> None:
+        value, at = self.pay_values.get(uid, ("", 0.0))
+        if not value or time.monotonic() - at > PAY_VALUE_TTL_S:
+            return await self.tg.send(chat_id, t("pay_expired", lang))
+        try:  # one answer per question
+            await self.tg.call(
+                "editMessageReplyMarkup", chat_id=chat_id, message_id=message_id, reply_markup={"inline_keyboard": []}
+            )
+        except TelegramError:
+            pass
+        pay_to = "personal_card" if answer == "y" else "company_account"
+        try:
+            res = await self.api.pay_check(uid, lang, value, pay_to)
+        except ApiError as exc:
+            return await self._error(chat_id, lang, exc)
+        await self.tg.send(chat_id, fmt.pay_result_message(res, lang))
+        if res.get("risk_level") != "high":
+            await self.tg.send(chat_id, t("pay_ad_tip", lang))
 
     # ------------------------------------------------------------ buttons
     async def on_callback(self, cb: dict) -> None:
@@ -281,6 +312,9 @@ class OneSafeBot:
         if chat_id is None:
             return
         kind, _, rest = data.partition(":")
+
+        if kind == "pq" and rest in ("y", "n"):
+            return await self.answer_pay_question(chat_id, uid, lang, rest, msg.get("message_id"))
 
         if kind == "l" and rest in LANGS:
             self.langs.set(uid, rest)

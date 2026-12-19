@@ -57,6 +57,19 @@ CREATE TABLE IF NOT EXISTS identifiers (
 );
 CREATE INDEX IF NOT EXISTS idx_identifiers_hash ON identifiers(value_hash);
 
+-- Pre-payment lookups of one number by different people ("one card sent to many"). HMAC only, purged after
+-- LOOKUPS_KEEP_DAYS. Partner (bank) lookups are not recorded.
+CREATE TABLE IF NOT EXISTS identifier_lookups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    value_hash TEXT NOT NULL,
+    reporter_hash TEXT NOT NULL,
+    seeded INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_lookups_hash ON identifier_lookups(value_hash, created_at);
+CREATE INDEX IF NOT EXISTS idx_lookups_created ON identifier_lookups(created_at);
+CREATE INDEX IF NOT EXISTS idx_identifiers_report ON identifiers(report_id);
+
 CREATE TABLE IF NOT EXISTS legal_chunks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     doc_key TEXT NOT NULL,             -- law / agreement id, used for labels

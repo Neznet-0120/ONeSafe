@@ -172,9 +172,35 @@ T: dict[str, dict[str, str]] = {
         "en": "🟡 <b>{display}</b> — reported by {n} people.",
     },
     "id_unknown": {
-        "tg": "⚪ <b>{display}</b> — шикоят нест.",
-        "ru": "⚪ <b>{display}</b> — жалоб нет.",
-        "en": "⚪ <b>{display}</b> — no reports.",
+        "tg": "⚪ <b>{display}</b> — ҳоло шикоят нест. Ин маънои бехатариро <b>надорад</b>: қаллобон рақамҳоро зуд-зуд иваз мекунанд.",
+        "ru": "⚪ <b>{display}</b> — жалоб пока нет. Это <b>не значит</b>, что безопасно: мошенники часто меняют номера.",
+        "en": "⚪ <b>{display}</b> — no reports yet. That does <b>not</b> mean it is safe: scammers change numbers often.",
+    },
+    # ---- pre-payment question (one question, two big buttons)
+    "pay_question": {
+        "tg": "❓ Аз шумо пулро <b>ба корти шахсӣ</b> ё нақд талаб мекунанд?",
+        "ru": "❓ Вас просят перевести деньги <b>на личную карту</b> или отдать наличными?",
+        "en": "❓ Are you asked to send money <b>to a personal card</b> or pay in cash?",
+    },
+    "pay_yes": {
+        "tg": "Ҳа, ба корт / нақд",
+        "ru": "Да, на карту / наличными",
+        "en": "Yes, card / cash",
+    },
+    "pay_no": {
+        "tg": "Не, ба ҳисоби ширкат",
+        "ru": "Нет, на счёт компании",
+        "en": "No, company account",
+    },
+    "pay_expired": {
+        "tg": "Рақамро боз як бор фиристед — ман онро дигар дар хотир надорам.",
+        "ru": "Пришлите номер ещё раз — я его уже не помню.",
+        "en": "Send the number again — I no longer remember it.",
+    },
+    "pay_ad_tip": {
+        "tg": "📎 Худи эълон ё скриншотро фиристед — матнро месанҷам: қаллобон кортро иваз мекунанд, аммо матнро не.",
+        "ru": "📎 Пришлите само объявление или скриншот — проверю текст: мошенники меняют карты, но не тексты.",
+        "en": "📎 Send the ad itself or a screenshot — I will check the text: scammers change cards, not texts.",
     },
     # ---- errors
     "rate_limited": {

@@ -418,6 +418,62 @@ export async function checkIdentifier(value, signal) {
   return { kind: info.kind, display: info.display, reports_count: count, last_report_at: last, schemes };
 }
 
+/* ---------------- проверка перед оплатой (ситуация + номер) ---------------- */
+
+const PAY_MOCK_TEXT = {
+  ru: {
+    personal_payment: ['Деньги просят на личную карту', 'Законное агентство берёт оплату только на счёт организации по договору и выдаёт чек.'],
+    cash_payment: ['Просят наличные из рук в руки', 'Без договора и чека вы не докажете, что платили.'],
+    job_fee: ['Плата «за место» до выезда', 'Самый частый признак обмана.'],
+    visa_fee: ['Посредник «делает визу» за деньги', 'Визу выдаёт консульство страны.'],
+    no_contract: ['Нет письменного договора', 'Договор нужно получить до выезда.'],
+    no_license: ['Нет лицензии агентства', 'Трудоустройством за рубежом занимаются только агентства с лицензией.'],
+    reported: ['Жалобы от {n} разных людей', 'Не переводите деньги.'],
+    summary: {
+      high: 'Высокий риск: не переводите деньги.',
+      medium: 'Есть тревожные признаки — не платите, пока не проверите.',
+      low: 'Явных признаков обмана нет. Платите только на счёт организации по договору.',
+      unknown: 'Жалоб пока нет — это НЕ значит, что безопасно. Мошенники меняют номера каждый день.'
+    },
+    steps: ['Не платите, пока не получите договор и номер лицензии.', 'Проверьте само объявление целиком.']
+  }
+};
+
+export async function payCheck(body, signal) {
+  const b = body || {};
+  const lang = pickLang(b.lang);
+  await sleep(randomDelay(), signal);
+  const err = errorTrigger(String(b.value || '') + String(b.agency || ''), lang);
+  if (err) throw err;
+  const tx = PAY_MOCK_TEXT[lang] || PAY_MOCK_TEXT.ru;
+  const L = PAY_MOCK_TEXT.ru;
+  const sig = (code, level, n) => {
+    const [title, explanation] = (tx[code] || L[code]);
+    return { code, level, title: title.replace('{n}', n), explanation, legal_ref: null };
+  };
+  const signals = [];
+  let identifier = null;
+  if (b.value) {
+    identifier = await checkIdentifier(b.value, signal);
+    const n = identifier.reports_count;
+    identifier = { ...identifier, risk_level: n >= 3 ? 'high' : n ? 'medium' : 'unknown', advice: '', linked: [], lookups_recent: 0, card: null, signals: [] };
+    if (n) signals.push(sig('reported', n >= 3 ? 'high' : 'medium', n));
+  }
+  if (b.pay_to === 'personal_card') signals.push(sig('personal_payment', 'high'));
+  if (b.pay_to === 'cash') signals.push(sig('cash_payment', 'high'));
+  if (b.purpose === 'job_place') signals.push(sig('job_fee', 'high'));
+  if (b.purpose === 'visa') signals.push(sig('visa_fee', 'medium'));
+  if (b.contract === 'no') signals.push(sig('no_contract', 'high'));
+  if (b.license === 'no') signals.push(sig('no_license', 'medium'));
+  const order = { high: 0, medium: 1, info: 2 };
+  signals.sort((a, c) => order[a.level] - order[c.level]);
+  const lawful = b.pay_to === 'company_account' && b.contract === 'yes' && b.license === 'yes';
+  const risk = signals.some((s) => s.level === 'high') ? 'high'
+    : signals.some((s) => s.level === 'medium') ? 'medium' : lawful ? 'low' : 'unknown';
+  const summary = (tx.summary || L.summary)[risk];
+  return { risk_level: risk, summary, signals, steps: tx.steps || L.steps, identifier, agency: null };
+}
+
 /* ---------------- 4.6 тренажёр ---------------- */
 
 const SIM_KEY = 'onesafe.mock.sim';

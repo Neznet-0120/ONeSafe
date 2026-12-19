@@ -15,11 +15,11 @@ from app.db import get_db, transaction, utcnow, vec_to_blob
 from app.deps import client_ip, norm_lang, rate_limit
 from app.errors import ApiError
 from app.schemas import IdentifierInfo, IdentifierMatch, ReportCreate, ReportCreated
-from app.services import texts
+from app.services import paycheck, texts
 from app.services.extractor import mask_cards
 from app.services.hashing import Identifier, classify, keyed_hash, make_card, make_phone, make_username_or_url
 from app.services.llm import llm
-from app.services.matcher import identifier_info, lookup_identifiers, report_index
+from app.services.matcher import lookup_identifiers, report_index
 
 log = logging.getLogger("onesafe.reports")
 router = APIRouter(tags=["reports"])
@@ -153,17 +153,8 @@ async def check_identifier(
     ident = classify(value)
     if ident is None:
         raise ApiError(400, "bad_request", lang=lang, message_key="invalid_identifier")
-    count, last, schemes = await identifier_info(ident)
-    risk, advice = identifier_level(count)
-    return IdentifierInfo(
-        kind=ident.kind,
-        display=ident.display,
-        reports_count=count,
-        last_report_at=last,
-        schemes=[s for s in schemes if s],
-        risk_level=risk,
-        advice=texts.IDENTIFIER_ADVICE[advice][lang],
-    )
+    reporter, _ = reporter_hashes(request)
+    return await paycheck.identifier_report(ident, lang, reporter_hash=reporter)
 
 
 __all__ = ["router", "IdentifierMatch"]

@@ -1,0 +1,121 @@
+"""Turns API answers into short Telegram messages: the verdict first, then at most 3 reasons and 3 steps."""
+
+from __future__ import annotations
+
+import re
+from html import escape
+
+from bot.texts import ACTIONS, CHANNELS, LANG_BUTTONS, t
+
+MAX_FLAGS = 3
+
+
+def short(text: str | None, limit: int = 260) -> str:
+    """First sentences of text, at most `limit` characters."""
+    text = re.sub(r"\s+", " ", text or "").strip()
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    end = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
+    return cut[: end + 1] if end > limit // 3 else cut.rstrip() + "…"
+
+
+def inline(rows: list[list[tuple[str, str]]]) -> dict:
+    return {"inline_keyboard": [[{"text": label, "callback_data": data} for label, data in row] for row in rows]}
+
+
+def main_menu(lang: str) -> dict:
+    """Persistent big buttons under the input field: no commands to remember."""
+    return {
+        "keyboard": [
+            [{"text": t("btn_check", lang)}, {"text": t("btn_number", lang)}],
+            [{"text": t("btn_help", lang)}, {"text": t("btn_lang", lang)}],
+        ],
+        "resize_keyboard": True,
+        "is_persistent": True,
+    }
+
+
+def lang_keyboard() -> dict:
+    return inline([[(label, f"l:{code}") for code, label in LANG_BUTTONS]])
+
+
+def channel_keyboard(check_id: int, lang: str) -> dict:
+    rows = [
+        [(label, f"rc:{check_id}:{code}") for code, label in CHANNELS[:2]],
+        [(label, f"rc:{check_id}:{code}") for code, label in CHANNELS[2:]]
+        + [(t("btn_other", lang), f"rc:{check_id}:other")],
+    ]
+    return inline(rows)
+
+
+def check_message(res: dict, lang: str, transcript: str | None = None) -> tuple[str, dict | None]:
+    risk = res.get("risk_level") or "unknown"
+    parts: list[str] = []
+    if transcript:
+        parts.append(f"{t('heard', lang)} «{escape(short(transcript, 300))}»")
+    parts.append(t(f"head_{risk}", lang))
+
+    summary = short(res.get("summary"))
+    if summary and risk != "unknown":
+        parts.append(escape(summary))
+
+    evidence = [
+        t("complaints", lang, display=escape(m["display"]), n=m["reports_count"])
+        for m in (res.get("matches") or {}).get("identifiers", [])
+    ]
+    similar = (res.get("matches") or {}).get("similar_reports") or []
+    if similar:
+        evidence.append(t("similar", lang, n=len(similar)))
+    flags = [f"• {escape(f['title'])}" for f in (res.get("red_flags") or [])[:MAX_FLAGS]]
+    if flags or evidence:
+        parts.append("\n".join([t("why", lang)] + evidence + flags))
+
+    steps = ACTIONS[risk][lang] if lang in ACTIONS[risk] else ACTIONS[risk]["tg"]
+    parts.append("\n".join([t("todo", lang)] + [f"{i}. {escape(s)}" for i, s in enumerate(steps, 1)]))
+    if res.get("fallback"):
+        parts.append(t("offline_note", lang))
+
+    cid = res.get("check_id")
+    if risk == "unknown" or cid is None:
+        return "\n\n".join(parts), None
+    rows = [[(t("btn_questions", lang), f"q:{cid}")]]
+    if risk in ("high", "medium"):
+        rows[0].append((t("btn_report", lang), f"r:{cid}"))
+    rows.append([(t("btn_who_helps", lang), f"h:{cid}")])
+    return "\n\n".join(parts), inline(rows)
+
+
+def questions_message(res: dict, lang: str) -> list[str]:
+    """Two messages: the questions, and the ready reply alone (tap to copy)."""
+    qs = "\n".join(f"{i}. {escape(q)}" for i, q in enumerate(res.get("questions") or [], 1))
+    out = [f"{t('questions', lang)}\n{qs}"]
+    if res.get("suggested_reply"):
+        out.append(f"{t('reply', lang)}\n<code>{escape(res['suggested_reply'])}</code>")
+    return out
+
+
+def identifier_message(info: dict, lang: str) -> str:
+    risk = info.get("risk_level") or "unknown"
+    key = {"high": "id_high", "medium": "id_medium"}.get(risk, "id_unknown")
+    head = t(key, lang, display=escape(info["display"]), n=info.get("reports_count", 0))
+    return f"{head}\n\n{escape(info.get('advice') or '')}".strip()
+
+
+def country_help_message(c: dict, lang: str) -> str:
+    parts = [t("help_country", lang, flag=c.get("flag") or "", name=escape(c.get("name") or ""))]
+    if c.get("official_channel"):
+        parts.append(f"{t('official_channel', lang)}\n{escape(short(c['official_channel'], 400))}")
+    if c.get("where_to_go"):
+        parts.append(escape(short(c["where_to_go"], 500)))
+    contacts = []
+    for x in c.get("contacts") or []:
+        line = f"• <b>{escape(x['name'])}</b>"
+        if x.get("phone"):
+            line += f" — {escape(x['phone'])}"
+        if x.get("note"):
+            line += f"\n  {escape(x['note'])}"
+        contacts.append(line)
+    if contacts:
+        parts.append("\n".join(contacts))
+    return "\n\n".join(parts)

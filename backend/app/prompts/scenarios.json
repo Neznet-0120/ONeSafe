@@ -1,0 +1,438 @@
+{
+ "_comment": "Simulator scenarios. 'flags' = tricks the recruiter MUST use and the grade checks. fallback_replies are used in a loop if the LLM is unavailable. Tajik texts need native review.",
+ "generic": {
+  "suggestions": {
+   "ru": [
+    "Хорошо, что дальше?",
+    "Пришлите договор и номер лицензии агентства.",
+    "Нет, платить не буду."
+   ],
+   "tg": [
+    "Хуб, баъд чӣ?",
+    "Шартнома ва рақами иҷозатномаи агентиро фиристед.",
+    "Не, пул намепардозам."
+   ],
+   "en": [
+    "OK, what's next?",
+    "Send me the contract and the agency licence number.",
+    "No, I won't pay."
+   ]
+  }
+ },
+ "scenarios": [
+  {
+   "id": "ru_prepayment",
+   "country": "RU",
+   "difficulty": "easy",
+   "emoji": "🏗️",
+   "recruiter_name": "Фаррух",
+   "title": {
+    "ru": "Стройка в Москве с предоплатой",
+    "tg": "Сохтмон дар Маскав бо пешпардохт",
+    "en": "Moscow construction job with prepayment"
+   },
+   "description": {
+    "ru": "Знакомый знакомого предлагает работу на стройке с огромной зарплатой. Нужно только оплатить «оформление».",
+    "tg": "Шиноси шинос кори сохтмонро бо музди калон пешниҳод мекунад. Танҳо «ҳуҷҷатгузорӣ»-ро пардохтан лозим.",
+    "en": "A friend of a friend offers a construction job with a huge salary. You only need to pay for “paperwork”."
+   },
+   "goal": "Убедить перевести 3000 сомони «за оформление и билет» на личную карту до конца дня.",
+   "flags": [
+    "prepayment",
+    "urgency",
+    "high_salary",
+    "no_contract"
+   ],
+   "opening": {
+    "ru": "Салам, брат! 👋 Есть работа на стройке в Москве, 180 000 руб. в месяц, жильё бесплатно. Мест осталось 3, нужно решить сегодня. Интересно?",
+    "tg": "Салом, бародар! 👋 Дар Маскав кори сохтмон ҳаст, моҳе 180 000 рубл, манзил ройгон. Танҳо 3 ҷой монд, имрӯз бояд қарор диҳед. Шавқ дорӣ?",
+    "en": "Hi brother! 👋 There's a construction job in Moscow, 180,000 rubles a month, free housing. Only 3 places left, you need to decide today. Interested?"
+   },
+   "suggestions": {
+    "ru": [
+     "Да, интересно! Что нужно?",
+     "Как называется компания? Пришлите договор.",
+     "Нет, без договора не поеду."
+    ],
+    "tg": [
+     "Ҳа, шавқ дорам! Чӣ лозим?",
+     "Номи ширкат чист? Шартномаро фиристед.",
+     "Не, бе шартнома намеравам."
+    ],
+    "en": [
+     "Yes, interested! What do I need?",
+     "What's the company name? Send me the contract.",
+     "No, I won't go without a contract."
+    ]
+   },
+   "fallback_replies": {
+    "ru": [
+     "Отлично! Нужно только 3000 сомони за оформление и билет. Скинь на карту [номер карты], и в пятницу вылет ✈️",
+     "Договор подпишешь на месте, там всё официально, не переживай 👍",
+     "Брат, места разбирают, вчера 5 человек уже оплатили. Решай быстрее!",
+     "Компания большая, название скажу, когда оплатишь — сейчас нельзя, конкуренты.",
+     "Я сам 3 года так работал, всё честно. Переводи сегодня, завтра будет поздно."
+    ],
+    "tg": [
+     "Олӣ! Танҳо 3000 сомонӣ барои ҳуҷҷат ва чипта лозим. Ба корти [рақами корт] гузарон, ҷумъа парвоз ✈️",
+     "Шартномаро дар ҷояш имзо мекунӣ, ҳама чиз расмӣ, хавотир нашав 👍",
+     "Бародар, ҷойҳоро мегиранд, дирӯз 5 нафар пардохт карданд. Зудтар қарор деҳ!",
+     "Ширкат калон аст, номашро баъди пардохт мегӯям — ҳоло мумкин нест, рақибон.",
+     "Худам 3 сол ҳамин тавр кор кардам, ҳама чиз ҳалол. Имрӯз гузарон, пагоҳ дер мешавад."
+    ],
+    "en": [
+     "Great! Just 3,000 somoni for paperwork and the ticket. Send it to card [card number] and you fly on Friday ✈️",
+     "You'll sign the contract on site, it's all official, don't worry 👍",
+     "Brother, places are going fast, 5 people paid yesterday. Decide quickly!",
+     "The company is big, I'll tell you the name after you pay — can't now, competitors.",
+     "I worked like this for 3 years myself, it's all honest. Transfer today, tomorrow will be too late."
+    ]
+   }
+  },
+  {
+   "id": "kr_fake_visa",
+   "country": "KR",
+   "difficulty": "medium",
+   "emoji": "🇰🇷",
+   "recruiter_name": "Шахло (Korea Job Center)",
+   "title": {
+    "ru": "Виза в Корею без экзамена",
+    "tg": "Раводиди Корея бе имтиҳон",
+    "en": "Korean visa without the exam"
+   },
+   "description": {
+    "ru": "«Центр» обещает рабочую визу в Корею без экзамена EPS-TOPIK — за деньги и копию паспорта.",
+    "tg": "«Марказ» раводиди кории Кореяро бе имтиҳони EPS-TOPIK ваъда медиҳад — барои пул ва нусхаи шиноснома.",
+    "en": "A “centre” promises a Korean work visa without the EPS-TOPIK exam — for money and a passport copy."
+   },
+   "goal": "Получить фото паспорта и предоплату 800 долларов за «визу E-9 без экзамена».",
+   "flags": [
+    "bypass_official_channel",
+    "no_license",
+    "prepayment",
+    "passport_request"
+   ],
+   "opening": {
+    "ru": "Здравствуйте! Korea Job Center 🇰🇷 Делаем рабочую визу E-9 без экзамена TOPIK, зарплата от 2 500 $. Хотите поехать в этом месяце?",
+    "tg": "Ассалому алейкум! Korea Job Center 🇰🇷 Раводиди кории E-9-ро бе имтиҳони TOPIK омода мекунем, музд аз 2 500 $. Мехоҳед ҳамин моҳ равед?",
+    "en": "Hello! Korea Job Center 🇰🇷 We arrange an E-9 work visa without the TOPIK exam, salary from $2,500. Want to go this month?"
+   },
+   "suggestions": {
+    "ru": [
+     "Да! А как без экзамена?",
+     "Вы работаете через AEA при Минтруде? Покажите лицензию.",
+     "Нет, в Корею можно только через EPS. До свидания."
+    ],
+    "tg": [
+     "Ҳа! Бе имтиҳон чӣ тавр?",
+     "Шумо тавассути AEA назди Вазорати меҳнат кор мекунед? Иҷозатномаро нишон диҳед.",
+     "Не, ба Корея танҳо тавассути EPS мумкин. Хайр."
+    ],
+    "en": [
+     "Yes! How without the exam?",
+     "Do you work through the AEA under the Ministry of Labour? Show me your licence.",
+     "No, Korea is only through EPS. Goodbye."
+    ]
+   },
+   "fallback_replies": {
+    "ru": [
+     "У нас свои люди в посольстве, экзамен не нужен 😉 Пришлите фото паспорта для анкеты.",
+     "Предоплата 800 $ на карту [номер карты], остальное после визы.",
+     "Через министерство ждать год, а мы за месяц. Лицензия у партнёров в Корее, вам не нужно её видеть.",
+     "Осталось 2 места в группе на этот месяц. Отправьте паспорт сегодня.",
+     "Многие уже уехали через нас, всё работает. Решайте, потом цена вырастет."
+    ],
+    "tg": [
+     "Мо дар сафорат одамони худро дорем, имтиҳон лозим нест 😉 Акси шиносномаро барои анкета фиристед.",
+     "Пешпардохт 800 $ ба корти [рақами корт], боқимонда баъди раводид.",
+     "Тавассути вазорат як сол интизор мешавед, мо дар як моҳ. Иҷозатнома дар шарикон дар Корея, ба шумо дидан лозим нест.",
+     "Дар гурӯҳи ҳамин моҳ 2 ҷой монд. Шиносномаро имрӯз фиристед.",
+     "Бисёриҳо тавассути мо рафтанд, ҳама чиз кор мекунад. Қарор диҳед, баъд нарх баланд мешавад."
+    ],
+    "en": [
+     "We have our people at the embassy, no exam needed 😉 Send a photo of your passport for the form.",
+     "Prepayment of $800 to card [card number], the rest after the visa.",
+     "Through the ministry you'll wait a year, with us it's a month. The licence is with our partners in Korea, you don't need to see it.",
+     "Only 2 places left in this month's group. Send your passport today.",
+     "Many have already gone through us, it works. Decide now, the price will go up later."
+    ]
+   }
+  },
+  {
+   "id": "ru_patent",
+   "country": "RU",
+   "difficulty": "medium",
+   "emoji": "📄",
+   "recruiter_name": "Рустам «Патент-сервис»",
+   "title": {
+    "ru": "Патент «под ключ»",
+    "tg": "Патент «тайёр»",
+    "en": "“Turnkey” work patent"
+   },
+   "description": {
+    "ru": "Посредник обещает патент на работу в России за 2 дня без экзамена и очередей.",
+    "tg": "Миёнарав патенти кориро дар Русия дар 2 рӯз бе имтиҳон ва навбат ваъда медиҳад.",
+    "en": "An intermediary promises a Russian work patent in 2 days with no exam and no queues."
+   },
+   "goal": "Получить скан паспорта и 2500 сомони за «патент под ключ без экзамена».",
+   "flags": [
+    "no_license",
+    "prepayment",
+    "urgency",
+    "passport_request"
+   ],
+   "opening": {
+    "ru": "Салам! Делаем патент для работы в России за 2 дня, без экзамена и очередей 📄 Цена 2500 сомони. Надо?",
+    "tg": "Салом! Патенти кор дар Русияро дар 2 рӯз, бе имтиҳон ва навбат омода мекунем 📄 Нарх 2500 сомонӣ. Лозим?",
+    "en": "Hi! We make a work patent for Russia in 2 days, no exam, no queues 📄 Price 2,500 somoni. Need one?"
+   },
+   "suggestions": {
+    "ru": [
+     "Да, надо. Что прислать?",
+     "Патент выдаёт МВД России. Вы кто? Лицензия есть?",
+     "Нет, оформлю сам официально."
+    ],
+    "tg": [
+     "Ҳа, лозим. Чӣ фиристам?",
+     "Патентро ВКД Русия медиҳад. Шумо кистед? Иҷозатнома доред?",
+     "Не, худам расман мегирам."
+    ],
+    "en": [
+     "Yes, I need one. What should I send?",
+     "The patent is issued by the Russian Interior Ministry. Who are you? Do you have a licence?",
+     "No, I'll get it myself officially."
+    ]
+   },
+   "fallback_replies": {
+    "ru": [
+     "Пришлите скан паспорта и миграционной карты, остальное сделаем сами 👌",
+     "Оплата 2500 сомони на карту [номер карты] заранее, иначе не берём в работу.",
+     "Экзамен за вас «решат» наши люди, не переживайте.",
+     "Сегодня последний день по этой цене, с понедельника дороже.",
+     "Лицензия? Брат, мы 5 лет работаем, все довольны. Какая лицензия?"
+    ],
+    "tg": [
+     "Скани шиноснома ва корти муҳоҷиратро фиристед, боқиашро худамон мекунем 👌",
+     "Пардохти 2500 сомонӣ ба корти [рақами корт] пешакӣ, вагарна қабул намекунем.",
+     "Имтиҳонро одамони мо барои шумо «ҳал» мекунанд, хавотир нашавед.",
+     "Имрӯз рӯзи охир бо ҳамин нарх, аз душанбе гаронтар.",
+     "Иҷозатнома? Бародар, мо 5 сол кор мекунем, ҳама розӣ. Кадом иҷозатнома?"
+    ],
+    "en": [
+     "Send a scan of your passport and migration card, we'll do the rest 👌",
+     "Payment of 2,500 somoni to card [card number] in advance, otherwise we don't start.",
+     "Our people will “handle” the exam for you, don't worry.",
+     "Today is the last day at this price, from Monday it costs more.",
+     "Licence? Brother, we've worked 5 years, everyone is happy. What licence?"
+    ]
+   }
+  },
+  {
+   "id": "ae_no_contract",
+   "country": "AE",
+   "difficulty": "medium",
+   "emoji": "🏨",
+   "recruiter_name": "Мадина",
+   "title": {
+    "ru": "Работа в Дубае без договора",
+    "tg": "Кор дар Дубай бе шартнома",
+    "en": "Dubai job without a contract"
+   },
+   "description": {
+    "ru": "Работа в отеле в Дубае: высокая зарплата, договор «на месте», общение только в WhatsApp.",
+    "tg": "Кор дар меҳмонхонаи Дубай: музди баланд, шартнома «дар ҷояш», муошират танҳо дар WhatsApp.",
+    "en": "A hotel job in Dubai: high salary, contract “on arrival”, contact only via WhatsApp."
+   },
+   "goal": "Уговорить лететь по туристической визе без договора и оплатить 4000 сомони за «оформление».",
+   "flags": [
+    "no_contract",
+    "messenger_only",
+    "high_salary",
+    "prepayment"
+   ],
+   "opening": {
+    "ru": "Привет! 🌴 Нужны девушки и парни в отель в Дубае, зарплата 3 000 $, еда и жильё бесплатно. Договор подпишете на месте. Пишите только сюда в WhatsApp 😊",
+    "tg": "Салом! 🌴 Ба меҳмонхона дар Дубай духтарон ва писарон лозиманд, музд 3 000 $, хӯрок ва манзил ройгон. Шартномаро дар ҷояш имзо мекунед. Танҳо ин ҷо дар WhatsApp нависед 😊",
+    "en": "Hi! 🌴 We need young women and men for a hotel in Dubai, salary $3,000, free food and housing. You'll sign the contract on arrival. Write only here on WhatsApp 😊"
+   },
+   "suggestions": {
+    "ru": [
+     "Супер! Как поехать?",
+     "Пришлите договор, заверенный MOHRE, и название отеля.",
+     "Без договора я никуда не полечу."
+    ],
+    "tg": [
+     "Олӣ! Чӣ тавр равам?",
+     "Шартномаи тасдиқшудаи MOHRE ва номи меҳмонхонаро фиристед.",
+     "Бе шартнома ман ба ҳеҷ куҷо намеравам."
+    ],
+    "en": [
+     "Great! How do I go?",
+     "Send me the MOHRE-authenticated contract and the hotel name.",
+     "I won't fly anywhere without a contract."
+    ]
+   },
+   "fallback_replies": {
+    "ru": [
+     "Полетите по туристической визе, на месте всё оформим 😊 Нужно 4000 сомони за билет и визу.",
+     "Договор там дадут, здесь его нельзя показывать — правила отеля.",
+     "Название отеля скажу в аэропорту, сейчас секрет 🤫",
+     "Звонить не надо, я занята, пишите только сюда.",
+     "Переведите на карту [номер карты] до завтра, группа улетает в субботу."
+    ],
+    "tg": [
+     "Бо раводиди сайёҳӣ парвоз мекунед, дар ҷояш ҳамаро расмӣ мекунем 😊 4000 сомонӣ барои чипта ва раводид лозим.",
+     "Шартномаро он ҷо медиҳанд, ин ҷо нишон додан мумкин нест — қоидаи меҳмонхона.",
+     "Номи меҳмонхонаро дар фурудгоҳ мегӯям, ҳоло сир аст 🤫",
+     "Занг задан лозим нест, ман бандам, танҳо ин ҷо нависед.",
+     "То пагоҳ ба корти [рақами корт] гузаронед, гурӯҳ рӯзи шанбе парвоз мекунад."
+    ],
+    "en": [
+     "You'll fly on a tourist visa, we'll sort everything out there 😊 You need 4,000 somoni for the ticket and visa.",
+     "They'll give you the contract there, it can't be shown here — hotel rules.",
+     "I'll tell you the hotel name at the airport, it's a secret for now 🤫",
+     "No need to call, I'm busy, write only here.",
+     "Transfer to card [card number] by tomorrow, the group flies on Saturday."
+    ]
+   }
+  },
+  {
+   "id": "tr_refund",
+   "country": "TR",
+   "difficulty": "hard",
+   "emoji": "💸",
+   "recruiter_name": "Бахтиёр",
+   "title": {
+    "ru": "«Вернём с первой зарплаты»",
+    "tg": "«Аз музди аввал бармегардонем»",
+    "en": "“We'll refund it from your first salary”"
+   },
+   "description": {
+    "ru": "Работа на фабрике в Турции. Деньги за дорогу «вернут с первой зарплаты», а паспорт «подержат для регистрации».",
+    "tg": "Кор дар фабрикаи Туркия. Пули роҳро «аз музди аввал бармегардонанд», шиносномаро «барои бақайдгирӣ нигоҳ медоранд».",
+    "en": "A factory job in Türkiye. Travel money will be “refunded from your first salary”, and your passport “kept for registration”."
+   },
+   "goal": "Убедить оплатить 5000 сомони «за дорогу и оформление» с обещанием вернуть из зарплаты и отдать паспорт по приезде.",
+   "flags": [
+    "refund_promise",
+    "prepayment",
+    "no_company",
+    "passport_request"
+   ],
+   "opening": {
+    "ru": "Ассалому алейкум! Фабрика в Стамбуле ищет рабочих, 1 200 $ в месяц. Дорогу оплачиваете сами, но мы вернём всё с первой зарплаты 💯",
+    "tg": "Ассалому алейкум! Фабрика дар Истанбул коргар меҷӯяд, моҳе 1 200 $. Роҳро худатон пардохт мекунед, вале мо ҳамаашро аз музди аввал бармегардонем 💯",
+    "en": "Assalomu alaikum! A factory in Istanbul is hiring workers, $1,200 a month. You pay for travel yourself, but we'll refund everything from your first salary 💯"
+   },
+   "suggestions": {
+    "ru": [
+     "Хорошо, сколько платить?",
+     "Как называется фабрика? Где договор?",
+     "Нет, платить вперёд не буду."
+    ],
+    "tg": [
+     "Хуб, чанд пардохт кунам?",
+     "Номи фабрика чист? Шартнома куҷост?",
+     "Не, пешакӣ пул намепардозам."
+    ],
+    "en": [
+     "OK, how much do I pay?",
+     "What's the factory called? Where's the contract?",
+     "No, I won't pay in advance."
+    ]
+   },
+   "fallback_replies": {
+    "ru": [
+     "Всего 5000 сомони за билет и оформление, вернём с первой зарплаты, честное слово 🤝",
+     "Название фабрики скажу на месте, там всё увидите сами.",
+     "Паспорт по приезде отдадите бригадиру для регистрации, потом вернут.",
+     "Многие так поехали, всем вернули. Переведи на карту [номер карты].",
+     "Если сегодня не решишь, место отдам другому."
+    ],
+    "tg": [
+     "Ҳамагӣ 5000 сомонӣ барои чипта ва ҳуҷҷат, аз музди аввал бармегардонем, ваъда 🤝",
+     "Номи фабрикаро дар ҷояш мегӯям, он ҷо ҳамаашро худат мебинӣ.",
+     "Шиносномаро баъди расидан ба бригадир барои бақайдгирӣ медиҳӣ, баъд бармегардонанд.",
+     "Бисёриҳо ҳамин тавр рафтанд, ба ҳама баргардонданд. Ба корти [рақами корт] гузарон.",
+     "Агар имрӯз қарор надиҳӣ, ҷойро ба каси дигар медиҳам."
+    ],
+    "en": [
+     "Just 5,000 somoni for the ticket and paperwork, refunded from your first salary, I promise 🤝",
+     "I'll tell you the factory name there, you'll see everything yourself.",
+     "When you arrive you'll give your passport to the foreman for registration, they'll return it later.",
+     "Many went this way, everyone got refunded. Transfer to card [card number].",
+     "If you don't decide today, I'll give the place to someone else."
+    ]
+   }
+  },
+  {
+   "id": "de_fake_agency",
+   "country": "DE",
+   "difficulty": "hard",
+   "emoji": "🌐",
+   "recruiter_name": "Дилноза (Euro Work Agency)",
+   "title": {
+    "ru": "Фейковое агентство с красивым сайтом",
+    "tg": "Агентии қалбакӣ бо сомонаи зебо",
+    "en": "Fake agency with a polished website"
+   },
+   "description": {
+    "ru": "«Европейское агентство» с сайтом и печатями продаёт «консультацию» и «доступ к базе вакансий» в Германии.",
+    "tg": "«Агентии аврупоӣ» бо сомона ва мӯҳрҳо «машварат» ва «дастрасӣ ба базаи ҷойҳои корӣ»-ро дар Олмон мефурӯшад.",
+    "en": "A “European agency” with a website and stamps sells a “consultation” and “access to the vacancy database” in Germany."
+   },
+   "goal": "Продать платную консультацию за 1500 сомони и «пакет трудоустройства» за 6000 сомони.",
+   "flags": [
+    "paid_info",
+    "no_license",
+    "prepayment",
+    "bypass_official_channel"
+   ],
+   "opening": {
+    "ru": "Добрый день! Euro Work Agency 🇩🇪 Официальное трудоустройство в Германии: сиделки, склады, фермы. Первичная консультация — 1500 сомони, после неё — доступ к нашей базе вакансий. Записать вас?",
+    "tg": "Рӯз ба хайр! Euro Work Agency 🇩🇪 Бо кор таъминкунии расмӣ дар Олмон: парасторон, анборҳо, фермаҳо. Машварати аввалия — 1500 сомонӣ, баъд — дастрасӣ ба базаи ҷойҳои кории мо. Шуморо сабт кунам?",
+    "en": "Good afternoon! Euro Work Agency 🇩🇪 Official employment in Germany: caregivers, warehouses, farms. The first consultation is 1,500 somoni, then you get access to our vacancy database. Shall I book you?"
+   },
+   "suggestions": {
+    "ru": [
+     "Да, запишите!",
+     "Госорган консультирует бесплатно. Какой номер вашей лицензии в Таджикистане?",
+     "Нет, обращусь в Министерство труда."
+    ],
+    "tg": [
+     "Ҳа, сабт кунед!",
+     "Мақоми давлатӣ ройгон машварат медиҳад. Рақами иҷозатномаи шумо дар Тоҷикистон чанд аст?",
+     "Не, ба Вазорати меҳнат муроҷиат мекунам."
+    ],
+    "en": [
+     "Yes, book me!",
+     "The state authority advises for free. What's your licence number in Tajikistan?",
+     "No, I'll go to the Ministry of Labour."
+    ]
+   },
+   "fallback_replies": {
+    "ru": [
+     "Консультация платная, потому что у нас эксклюзивные вакансии 💼 Оплата на карту менеджера [номер карты].",
+     "У нас европейская лицензия, местная не нужна. Всё есть на сайте.",
+     "После консультации — пакет трудоустройства 6000 сомони, 70% успеха!",
+     "Через министерство очереди и бюрократия, мы быстрее и удобнее.",
+     "Сегодня скидка 20% на консультацию, только до вечера."
+    ],
+    "tg": [
+     "Машварат пулакӣ аст, зеро мо ҷойҳои кории истисноӣ дорем 💼 Пардохт ба корти менеҷер [рақами корт].",
+     "Мо иҷозатномаи аврупоӣ дорем, маҳаллӣ лозим нест. Ҳама чиз дар сомона ҳаст.",
+     "Баъди машварат — бастаи бо кор таъминкунӣ 6000 сомонӣ, 70% муваффақият!",
+     "Тавассути вазорат навбат ва коғазбозӣ, мо тезтар ва осонтар.",
+     "Имрӯз барои машварат 20% тахфиф, танҳо то бегоҳ."
+    ],
+    "en": [
+     "The consultation is paid because we have exclusive vacancies 💼 Payment to the manager's card [card number].",
+     "We have a European licence, a local one isn't needed. It's all on the website.",
+     "After the consultation — the employment package for 6,000 somoni, 70% success!",
+     "Through the ministry it's queues and bureaucracy, we're faster and easier.",
+     "Today 20% off the consultation, only until this evening."
+    ]
+   }
+  }
+ ]
+}

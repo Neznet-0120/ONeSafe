@@ -33,6 +33,24 @@ function toApiError(e) {
   return new ApiError('server_error', e && e.message ? e.message : '', 0);
 }
 
+// Случайный анонимный ID устройства: бэкенд считает жалобы от разных людей,
+// а не от одного IP (в общем Wi-Fi у всех один IP). Хранится только у пользователя,
+// на сервере — только его хэш. getRandomValues работает и без HTTPS.
+const DEVICE_KEY = 'onesafe.device';
+function deviceId() {
+  try {
+    let id = localStorage.getItem(DEVICE_KEY);
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(id || '')) {
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      id = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem(DEVICE_KEY, id);
+    }
+    return id;
+  } catch (e) {
+    return null; // хранилище недоступно — бэкенд посчитает по IP
+  }
+}
+
 let mockModule = null;
 async function mock() {
   if (!mockModule) mockModule = await import('./mock.js');
@@ -79,6 +97,8 @@ async function request(method, path, { body, json, token, signal, as = 'json' } 
     payload = JSON.stringify(json);
   }
   if (token) headers.Authorization = `Bearer ${token}`;
+  const device = deviceId();
+  if (device) headers['X-Device-Id'] = device;
 
   let res;
   try {

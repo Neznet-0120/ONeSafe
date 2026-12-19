@@ -1,3 +1,6 @@
+# Organizers' materials archive (46 MB) — keep out of git
+OneDrive_*.zip
+
 # Секреты и локальные данные — не коммитить
 .env
 .env.*

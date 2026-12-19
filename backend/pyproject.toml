@@ -1,0 +1,25 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = [".venv", "test_gemini.py"]
+
+[tool.ruff.lint]
+# pyflakes, pycodestyle, import order, bugbear (likely bugs), pyupgrade, simplifications
+select = ["F", "E", "W", "I", "B", "UP", "SIM", "RUF100"]
+ignore = [
+    "E731",   # small lambdas are used on purpose in a few places
+    "SIM105", # explicit try/except/pass reads clearer here than contextlib.suppress
+    "B008",   # FastAPI declares parameters as File(...), Query(...) by design
+]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*" = ["E402"]   # scripts add backend/ to sys.path before importing app
+"bot/__main__.py" = ["E402"]
+# Files that are mostly user-facing texts and keyword patterns: wrapping them hurts readability.
+"app/services/texts.py" = ["E501"]
+"app/services/fallback.py" = ["E501"]
+"app/services/simulator.py" = ["E501"]
+"bot/texts.py" = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "bot", "scripts"]

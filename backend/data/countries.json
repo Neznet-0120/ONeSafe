@@ -1,0 +1,699 @@
+{
+ "_comment": "Country cards. Full details for RU, KR, AE come from the agreements in data/legal (article refs inline). Other countries: agreement titles from the organizers' archive. Tajik texts need native review. Contact phone numbers must be confirmed with IOM before adding.",
+ "common": {
+  "rights": [
+   {
+    "ru": "Получить информацию о правилах пребывания и работы в стране назначения (Закон РТ «О миграции», ст. 18).",
+    "tg": "Гирифтани маълумот дар бораи қоидаҳои будубош ва кор дар кишвари таъинот (Қонуни ҶТ «Дар бораи муҳоҷират», м. 18).",
+    "en": "Get information on the rules of stay and work in the destination country (Law “On Migration”, Art. 18)."
+   },
+   {
+    "ru": "Бесплатно получить юридические и консультационные услуги госоргана по миграции (ст. 18).",
+    "tg": "Хизматҳои ҳуқуқӣ ва машваратии мақоми давлатии муҳоҷиратро ройгон гирифтан (м. 18).",
+    "en": "Free legal and advisory services of the state migration authority (Art. 18)."
+   },
+   {
+    "ru": "Бесплатно получить информацию о вакансиях, условиях труда и зарплатах за рубежом до выезда (ст. 17).",
+    "tg": "Пеш аз сафар маълумотро дар бораи ҷойҳои корӣ, шароити меҳнат ва музд дар хориҷа ройгон гирифтан (м. 17).",
+    "en": "Free information on vacancies, working conditions and wages abroad before departure (Art. 17)."
+   },
+   {
+    "ru": "Пользоваться услугами лицензированных агентств занятости для поиска работы за рубежом (ст. 18, ст. 1).",
+    "tg": "Аз хизматҳои агентиҳои бокортаъминкунии дорои иҷозатнома барои ёфтани кор дар хориҷа истифода бурдан (м. 18, м. 1).",
+    "en": "Use licensed employment agencies to find work abroad (Arts. 18 and 1)."
+   }
+  ],
+  "checklist": [
+   {
+    "ru": "Подпишите трудовой договор до выезда и сохраните копию.",
+    "tg": "Шартномаи меҳнатиро пеш аз сафар имзо кунед ва нусхаашро нигоҳ доред.",
+    "en": "Sign the employment contract before you leave and keep a copy."
+   },
+   {
+    "ru": "Сделайте копии паспорта и договора, храните отдельно и в телефоне.",
+    "tg": "Аз шиноснома ва шартнома нусха гиред, алоҳида ва дар телефон нигоҳ доред.",
+    "en": "Make copies of your passport and contract; keep them separately and on your phone."
+   },
+   {
+    "ru": "Паспорт никому не отдавайте.",
+    "tg": "Шиносномаро ба касе надиҳед.",
+    "en": "Never hand over your passport."
+   },
+   {
+    "ru": "Проверьте агентство: название и номер лицензии.",
+    "tg": "Агентиро санҷед: ном ва рақами иҷозатнома.",
+    "en": "Check the agency: name and licence number."
+   },
+   {
+    "ru": "Не переводите деньги на личные карты посредников.",
+    "tg": "Ба кортҳои шахсии миёнаравҳо пул нафиристед.",
+    "en": "Do not send money to intermediaries' personal cards."
+   },
+   {
+    "ru": "Запишите контакты посольства или консульства Таджикистана в стране назначения.",
+    "tg": "Тамосҳои сафорат ё консулгарии Тоҷикистонро дар кишвари таъинот нависед.",
+    "en": "Save the contacts of Tajikistan's embassy or consulate in the destination country."
+   }
+  ],
+  "contacts": [
+   {
+    "name": {
+     "ru": "Министерство труда, миграции и занятости населения РТ",
+     "tg": "Вазорати меҳнат, муҳоҷират ва шуғли аҳолии ҶТ",
+     "en": "Ministry of Labour, Migration and Employment of Population of Tajikistan"
+    },
+    "note": {
+     "ru": "Бесплатные консультации до выезда. Номер телефона уточнить у IOM.",
+     "tg": "Машварати ройгон пеш аз сафар. Рақами телефонро аз IOM пурсед.",
+     "en": "Free pre-departure advice. Phone number to be confirmed with IOM."
+    }
+   },
+   {
+    "name": {
+     "ru": "Посольство или консульство РТ в стране назначения",
+     "tg": "Сафорат ё консулгарии ҶТ дар кишвари таъинот",
+     "en": "Embassy or consulate of Tajikistan in the destination country"
+    },
+    "note": {
+     "ru": "Помощь гражданам за рубежом.",
+     "tg": "Кӯмак ба шаҳрвандон дар хориҷа.",
+     "en": "Assistance to citizens abroad."
+    }
+   }
+  ],
+  "disclaimer": {
+   "ru": "Справочная информация по официальным документам из материалов организаторов. Это не юридическая консультация — уточните в госоргане по миграции.",
+   "tg": "Маълумоти маълумотномавӣ аз рӯи ҳуҷҷатҳои расмӣ. Ин машварати ҳуқуқӣ нест — дар мақоми давлатии муҳоҷират аниқ кунед.",
+   "en": "Reference information based on official documents. This is not legal advice — confirm with the state migration authority."
+  },
+  "source_note": {
+   "ru": "Источник",
+   "tg": "Манбаъ",
+   "en": "Source"
+  },
+  "where_to_go": {
+   "ru": "Министерство труда, миграции и занятости населения РТ — бесплатная информация о вакансиях и юридические консультации (ст. 17–18); лицензированные агентства по трудоустройству; посольство или консульство РТ в стране назначения.",
+   "tg": "Вазорати меҳнат, муҳоҷират ва шуғли аҳолии ҶТ — маълумоти ройгон дар бораи ҷойҳои корӣ ва машварати ҳуқуқӣ (м. 17–18); агентиҳои бокортаъминкунии дорои иҷозатнома; сафорат ё консулгарии ҶТ дар кишвари таъинот.",
+   "en": "Ministry of Labour, Migration and Employment of Tajikistan — free vacancy information and legal advice (Arts. 17–18); licensed employment agencies; Tajikistan's embassy or consulate in the destination country."
+  }
+ },
+ "countries": [
+  {
+   "code": "RU",
+   "flag": "🇷🇺",
+   "name": {
+    "ru": "Россия",
+    "tg": "Русия",
+    "en": "Russia"
+   },
+   "has_agreement": true,
+   "official_recruitment": true,
+   "agreements": [
+    {
+     "title": {
+      "ru": "Соглашение о трудовой деятельности и защите прав граждан",
+      "tg": "Созишнома дар бораи фаъолияти меҳнатӣ ва ҳифзи ҳуқуқи шаҳрвандон",
+      "en": "Agreement on labour activity and protection of citizens' rights"
+     },
+     "year": 2004,
+     "summary": {
+      "ru": "Права работников, стаж, разрешение на работу, борьба с незаконной вербовкой.",
+      "tg": "Ҳуқуқи коргарон, собиқаи корӣ, иҷозати корӣ, мубориза бо ҷалби ғайриқонунӣ.",
+      "en": "Workers' rights, length of service, work permits, fighting illegal recruitment."
+     }
+    },
+    {
+     "title": {
+      "ru": "Соглашение об организованном наборе граждан РТ",
+      "tg": "Созишнома дар бораи ҷалби муташаккилонаи шаҳрвандони ҶТ",
+      "en": "Agreement on organized recruitment of citizens of Tajikistan"
+     },
+     "summary": {
+      "ru": "Организованный набор через уполномоченное учреждение при Минтруде РТ — приоритетный способ.",
+      "tg": "Ҷалби муташаккилона тавассути муассисаи ваколатдори назди Вазорати меҳнати ҶТ — роҳи афзалиятнок.",
+      "en": "Organized recruitment via the authorized institution under the Ministry of Labour is the priority route."
+     }
+    },
+    {
+     "title": {
+      "ru": "Соглашение о порядке пребывания граждан РТ в РФ",
+      "tg": "Созишнома дар бораи тартиби будубоши шаҳрвандони ҶТ дар ФР",
+      "en": "Agreement on the stay of citizens of Tajikistan in Russia"
+     }
+    },
+    {
+     "title": {
+      "ru": "Соглашение о медицинском освидетельствовании граждан РТ",
+      "tg": "Созишнома дар бораи муоинаи тиббии шаҳрвандони ҶТ",
+      "en": "Agreement on medical examination of citizens of Tajikistan"
+     }
+    },
+    {
+     "title": {
+      "ru": "Соглашение о пенсионном обеспечении",
+      "tg": "Созишнома дар бораи таъминоти нафақа",
+      "en": "Agreement on pensions"
+     }
+    },
+    {
+     "title": {
+      "ru": "Соглашение о реадмиссии",
+      "tg": "Созишнома дар бораи реадмиссия",
+      "en": "Readmission agreement"
+     }
+    },
+    {
+     "title": {
+      "ru": "Меморандум МТМЗН РТ и ФГУП «ПВС» МВД России",
+      "tg": "Ёддошти ВМҲША ҶТ ва КВДФ «ПВС»-и ВКД Русия",
+      "en": "Memorandum between the MLMEP of Tajikistan and FSUE “PVS” of the Russian Interior Ministry"
+     }
+    }
+   ],
+   "details": {
+    "summary": {
+     "ru": "С Россией действует несколько соглашений: о трудовой деятельности и защите прав граждан (2004), об организованном наборе, о пребывании, медосвидетельствовании и пенсиях. Соглашение об оргнаборе называет организованный набор приоритетным способом трудоустройства.",
+     "tg": "Бо Русия якчанд созишнома амал мекунад: дар бораи фаъолияти меҳнатӣ ва ҳифзи ҳуқуқи шаҳрвандон (2004), ҷалби муташаккилона, будубош, муоинаи тиббӣ ва нафақа. Созишнома дар бораи ҷалби муташаккилона онро роҳи афзалиятноки бо кор таъмин шудан меномад.",
+     "en": "Several agreements with Russia are in force: on labour activity and protection of rights (2004), organized recruitment, stay, medical examination and pensions. The organized-recruitment agreement names organized recruitment as the priority route."
+    },
+    "official_channel": {
+     "ru": "Организованный набор проводит уполномоченное учреждение при Министерстве труда, миграции и занятости населения РТ: подбор кандидатов, подготовка к экзамену по русскому языку, истории России и основам законодательства РФ, согласование трудового договора с работодателем, организация проезда и сопровождение. Вакансии российских работодателей размещаются в базе «Работа в России». Самостоятельный выезд тоже разрешён.",
+     "tg": "Ҷалби муташаккилонаро муассисаи ваколатдори назди Вазорати меҳнат, муҳоҷират ва шуғли аҳолии ҶТ мегузаронад: интихоби номзадҳо, омодагӣ ба имтиҳони забони русӣ, таърихи Русия ва асосҳои қонунгузории ФР, мувофиқа кардани шартномаи меҳнатӣ бо корфармо, ташкили роҳ ва ҳамроҳӣ. Ҷойҳои кории корфармоёни Русия дар пойгоҳи «Работа в России» ҷойгир мешаванд. Сафари мустақилона низ иҷозат аст.",
+     "en": "Organized recruitment is run by the authorized institution under the Ministry of Labour, Migration and Employment of Tajikistan: selecting candidates, preparing them for the Russian language, history and law exam, agreeing the employment contract with the employer, organizing and accompanying travel. Russian employers' vacancies are published in the “Работа в России” database. Independent travel is also allowed."
+    },
+    "rights": [
+     {
+      "ru": "Работникам гарантируются права и свободы, установленные законодательством РФ для иностранных граждан (Соглашение 2004 г., ст. 8).",
+      "tg": "Ба коргарон ҳуқуқ ва озодиҳое, ки қонунгузории ФР барои шаҳрвандони хориҷӣ муқаррар кардааст, кафолат дода мешавад (Созишномаи 2004, м. 8).",
+      "en": "Workers are guaranteed the rights and freedoms Russian law gives foreign citizens (2004 Agreement, Art. 8)."
+     },
+     {
+      "ru": "Трудовой стаж, полученный в России, засчитывается в Таджикистане (ст. 6).",
+      "tg": "Собиқаи кории дар Русия бадастомада дар Тоҷикистон ҳисоб карда мешавад (м. 6).",
+      "en": "Length of service earned in Russia counts in Tajikistan (Art. 6)."
+     },
+     {
+      "ru": "При окончательном выезде работодатель выдаёт документ с периодом работы и зарплатой помесячно (ст. 6).",
+      "tg": "Ҳангоми рафтани ниҳоӣ корфармо ҳуҷҷат бо давраи кор ва музди ҳармоҳа медиҳад (м. 6).",
+      "en": "On final departure the employer issues a document with the period of work and monthly wages (Art. 6)."
+     }
+    ],
+    "checklist": [
+     {
+      "ru": "Работать можно только с разрешением на работу, выданным МВД России, — оформляйте его сами, не через «знакомых» (ст. 4).",
+      "tg": "Танҳо бо иҷозати кории аз ҷониби ВКД Русия додашуда кор кардан мумкин аст — онро худатон гиред, на тавассути «шиносҳо» (м. 4).",
+      "en": "You may work only with a work permit issued by the Russian Interior Ministry — get it yourself, not via “acquaintances” (Art. 4)."
+     },
+     {
+      "ru": "Подготовьтесь к экзамену по русскому языку, истории России и основам законодательства РФ.",
+      "tg": "Ба имтиҳони забони русӣ, таърихи Русия ва асосҳои қонунгузории ФР омода шавед.",
+      "en": "Prepare for the exam in Russian language, history of Russia and basics of Russian law."
+     },
+     {
+      "ru": "Проверьте вакансию и работодателя в базе «Работа в России».",
+      "tg": "Ҷойи корӣ ва корфарморо дар пойгоҳи «Работа в России» санҷед.",
+      "en": "Check the vacancy and employer in the “Работа в России” database."
+     }
+    ],
+    "warnings": [
+     {
+      "ru": "Стороны обязались пресекать незаконную вербовку и публикацию недостоверной информации о трудоустройстве (Соглашение 2004 г., ст. 7) — сообщайте о таких объявлениях.",
+      "tg": "Тарафҳо ӯҳдадор шудаанд, ки ҷалби ғайриқонунӣ ва нашри маълумоти нодуруст дар бораи бо кор таъминкуниро пешгирӣ кунанд (Созишномаи 2004, м. 7) — дар бораи чунин эълонҳо хабар диҳед.",
+      "en": "The parties committed to stopping illegal recruitment and false job information (2004 Agreement, Art. 7) — report such ads."
+     },
+     {
+      "ru": "«Патент под ключ» или «работа с оформлением» за предоплату на карту — частая схема обмана.",
+      "tg": "«Патент тайёр» ё «кор бо ҳуҷҷатгузорӣ» барои пешпардохт ба корт — нақшаи маъмули фиреб.",
+      "en": "A “turnkey patent” or “job with paperwork” for prepayment to a card is a common scam."
+     }
+    ],
+    "where_to_go": {
+     "ru": "Уполномоченное учреждение при Министерстве труда, миграции и занятости населения РТ (организованный набор); вакансии — в базе «Работа в России»; разрешение на работу — только в МВД России.",
+     "tg": "Муассисаи ваколатдори назди Вазорати меҳнат, муҳоҷират ва шуғли аҳолии ҶТ (ҷалби муташаккилона); ҷойҳои корӣ — дар пойгоҳи «Работа в России»; иҷозати корӣ — танҳо дар ВКД Русия.",
+     "en": "The authorized institution under Tajikistan's Ministry of Labour (organized recruitment); vacancies in the “Работа в России” database; work permits only from the Russian Interior Ministry."
+    }
+   }
+  },
+  {
+   "code": "KR",
+   "flag": "🇰🇷",
+   "name": {
+    "ru": "Республика Корея",
+    "tg": "Ҷумҳурии Корея",
+    "en": "Republic of Korea"
+   },
+   "has_agreement": true,
+   "official_recruitment": true,
+   "agreements": [
+    {
+     "title": {
+      "ru": "Меморандум о направлении работников по системе разрешений на работу (EPS)",
+      "tg": "Ёддошти тафоҳум оид ба фиристодани коргарон тибқи низоми иҷозати корӣ (EPS)",
+      "en": "MoU on sending and receiving workers under the Employment Permit System (EPS)"
+     },
+     "summary": {
+      "ru": "Направление работников только через государственное агентство (AEA) при Минтруде РТ.",
+      "tg": "Фиристодани коргарон танҳо тавассути агентии давлатӣ (AEA) назди Вазорати меҳнати ҶТ.",
+      "en": "Workers are sent only through the state agency (AEA) under the Ministry of Labour."
+     }
+    }
+   ],
+   "details": {
+    "summary": {
+     "ru": "По меморандуму с Кореей работники направляются по системе разрешений на работу (EPS). Со стороны Таджикистана направляет только Агентство по трудоустройству за рубежом (AEA) при Минтруде — никакое другое агентство участвовать не может (п. 3).",
+     "tg": "Тибқи ёддошт бо Корея коргарон тавассути низоми иҷозати корӣ (EPS) фиристода мешаванд. Аз ҷониби Тоҷикистон танҳо Агентии шуғл дар хориҷ (AEA) назди Вазорати меҳнат мефиристад — ягон агентии дигар иштирок карда наметавонад (б. 3).",
+     "en": "Under the MoU with Korea, workers go through the Employment Permit System (EPS). On the Tajik side only the Agency for Employment Abroad (AEA) under the Ministry of Labour sends workers — no other agency may take part (para. 3)."
+    },
+    "official_channel": {
+     "ru": "Сдайте экзамен EPS-TOPIK и тест навыков (балльная система), подайте заявление в AEA и попадите в список кандидатов. Принимающая сторона — государственное агентство HRD Korea.",
+     "tg": "Имтиҳони EPS-TOPIK ва санҷиши малакаро (низоми холӣ) супоред, ба AEA ариза диҳед ва ба рӯйхати номзадҳо дохил шавед. Тарафи қабулкунанда — агентии давлатии HRD Korea.",
+     "en": "Pass the EPS-TOPIK exam and skills test (point system), apply to the AEA and get onto the candidate roster. The receiving side is the state agency HRD Korea."
+    },
+    "rights": [
+     {
+      "ru": "Сбор за направление — только фактические расходы; его разбивка (медосмотр, EPS-TOPIK, паспорт и виза, регистрация, обучение, билет) публикуется официально (п. 4).",
+      "tg": "Ҳаққи фиристодан — танҳо хароҷоти воқеӣ; тафсилоти он (муоинаи тиббӣ, EPS-TOPIK, шиноснома ва раводид, бақайдгирӣ, таълим, чипта) расман эълон мешавад (б. 4).",
+      "en": "The sending fee covers only actual costs; its breakdown (medical check, EPS-TOPIK, passport and visa, registration, training, ticket) is officially published (para. 4)."
+     },
+     {
+      "ru": "Вас обязаны предупредить, что попадание в список кандидатов не гарантирует работу (п. 6).",
+      "tg": "Шуморо бояд огоҳ кунанд, ки дохил шудан ба рӯйхати номзадҳо корро кафолат намедиҳад (б. 6).",
+      "en": "You must be told that being on the roster does not guarantee a job (para. 6)."
+     }
+    ],
+    "checklist": [
+     {
+      "ru": "Возраст для EPS-TOPIK — от 18 до 39 лет на день регистрации (п. 5).",
+      "tg": "Синну сол барои EPS-TOPIK — аз 18 то 39 сола дар рӯзи бақайдгирӣ (б. 5).",
+      "en": "EPS-TOPIK age: 18 to 39 on the registration day (para. 5)."
+     },
+     {
+      "ru": "Паспорт должен быть действителен минимум 1 год (п. 6).",
+      "tg": "Шиноснома бояд ақаллан 1 сол эътибор дошта бошад (б. 6).",
+      "en": "Your passport must be valid for at least 1 year (para. 6)."
+     },
+     {
+      "ru": "Сверьте сумму сбора с официальным объявлением AEA — не платите больше и не платите частным лицам.",
+      "tg": "Маблағи ҳаққро бо эълони расмии AEA муқоиса кунед — зиёдтар напардозед ва ба шахсони хусусӣ напардозед.",
+      "en": "Compare the fee with the AEA's official announcement — do not pay more, and never pay private persons."
+     }
+    ],
+    "warnings": [
+     {
+      "ru": "Любой, кто предлагает «визу в Корею» или «работу в Корее» за деньги в обход AEA, действует вне системы EPS.",
+      "tg": "Ҳар касе, ки «раводиди Корея» ё «кор дар Корея»-ро барои пул бе AEA пешниҳод мекунад, берун аз низоми EPS амал мекунад.",
+      "en": "Anyone offering a “Korean visa” or “job in Korea” for money outside the AEA is acting outside the EPS."
+     },
+     {
+      "ru": "Не платите за «гарантированное место» в списке — список работу не гарантирует.",
+      "tg": "Барои «ҷойи кафолатнок» дар рӯйхат пул напардозед — рӯйхат корро кафолат намедиҳад.",
+      "en": "Do not pay for a “guaranteed place” on the roster — the roster does not guarantee a job."
+     }
+    ],
+    "where_to_go": {
+     "ru": "Агентство по трудоустройству за рубежом (AEA) при Министерстве труда РТ — единственный отправитель по системе EPS; принимающая сторона — HRD Korea.",
+     "tg": "Агентии шуғл дар хориҷ (AEA) назди Вазорати меҳнати ҶТ — ягона фиристанда тибқи низоми EPS; тарафи қабулкунанда — HRD Korea.",
+     "en": "The Agency for Employment Abroad (AEA) under Tajikistan's Ministry of Labour — the only sender under the EPS; the receiving side is HRD Korea."
+    }
+   }
+  },
+  {
+   "code": "AE",
+   "flag": "🇦🇪",
+   "name": {
+    "ru": "ОАЭ",
+    "tg": "Аморати Муттаҳидаи Араб",
+    "en": "United Arab Emirates"
+   },
+   "has_agreement": true,
+   "official_recruitment": true,
+   "agreements": [
+    {
+     "title": {
+      "ru": "Меморандум о взаимопонимании в области трудовых ресурсов",
+      "tg": "Ёддошти тафоҳум дар соҳаи захираҳои меҳнатӣ",
+      "en": "MoU in the field of manpower"
+     },
+     "year": 2018,
+     "summary": {
+      "ru": "Работа только по договору, заверенному MOHRE; заявки с одобрением разрешения на работу.",
+      "tg": "Кор танҳо бо шартномаи тасдиқшудаи MOHRE; дархостҳо бо тасдиқи иҷозати корӣ.",
+      "en": "Work only under a MOHRE-authenticated contract; requests come with work-permit approval."
+     }
+    }
+   ],
+   "details": {
+    "summary": {
+     "ru": "Меморандум 2018 года с ОАЭ о трудовых ресурсах. Работа — только по индивидуальному трудовому договору, заверенному Министерством людских ресурсов и эмиратизации ОАЭ (MOHRE) (ст. 7).",
+     "tg": "Ёддошти соли 2018 бо АМА дар бораи захираҳои меҳнатӣ. Кор — танҳо бо шартномаи меҳнатии инфиродӣ, ки Вазорати захираҳои инсонӣ ва амороткунонии АМА (MOHRE) тасдиқ кардааст (м. 7).",
+     "en": "The 2018 MoU with the UAE on manpower. Work only under an individual employment contract authenticated by the UAE Ministry of Human Resources & Emiratisation (MOHRE) (Art. 7)."
+    },
+    "official_channel": {
+     "ru": "Заявка работодателя должна содержать описание работы, зарплату, жильё, транспорт, выплаты по окончании службы и копию одобрения разрешения на работу от MOHRE (ст. 6). Подготовка к выезду идёт по законам Таджикистана (ст. 3).",
+     "tg": "Дархости корфармо бояд тавсифи кор, музд, манзил, нақлиёт, пардохтҳои охири хизмат ва нусхаи тасдиқи иҷозати кории MOHRE-ро дар бар гирад (м. 6). Омодагӣ ба сафар тибқи қонунҳои Тоҷикистон сурат мегирад (м. 3).",
+     "en": "The employer's request must state the job, wages, housing, transport, end-of-service benefits and include a copy of MOHRE's work-permit approval (Art. 6). Pre-departure steps follow Tajik law (Art. 3)."
+    },
+    "rights": [
+     {
+      "ru": "Условия работы не могут отличаться от исходного предложения — только в лучшую для работника сторону (ст. 7).",
+      "tg": "Шартҳои кор аз пешниҳоди аввала фарқ карда наметавонанд — танҳо ба манфиати коргар (м. 7).",
+      "en": "Job terms may not differ from the original offer except in the worker's favour (Art. 7)."
+     },
+     {
+      "ru": "При споре — жалоба в MOHRE для мирного урегулирования, затем в суд (ст. 9).",
+      "tg": "Ҳангоми баҳс — шикоят ба MOHRE барои ҳалли осоишта, сипас ба суд (м. 9).",
+      "en": "In a dispute, complain to MOHRE for amicable settlement, then to the courts (Art. 9)."
+     },
+     {
+      "ru": "Право переводить заработок домой (ст. 10).",
+      "tg": "Ҳуқуқи ба ватан фиристодани музд (м. 10).",
+      "en": "The right to send earnings home (Art. 10)."
+     }
+    ],
+    "checklist": [
+     {
+      "ru": "До выезда получите копию одобрения разрешения на работу от MOHRE.",
+      "tg": "Пеш аз сафар нусхаи тасдиқи иҷозати кории MOHRE-ро гиред.",
+      "en": "Before leaving, get a copy of MOHRE's work-permit approval."
+     },
+     {
+      "ru": "Договор должен быть на арабском и английском и заверен MOHRE — сверьте условия с предложением (ст. 7–8).",
+      "tg": "Шартнома бояд бо забонҳои арабӣ ва англисӣ бошад ва аз ҷониби MOHRE тасдиқ шуда бошад — шартҳоро бо пешниҳод муқоиса кунед (м. 7–8).",
+      "en": "The contract must be in Arabic and English and authenticated by MOHRE — compare its terms with the offer (Arts. 7–8)."
+     }
+    ],
+    "warnings": [
+     {
+      "ru": "Если договор не зарегистрирован в MOHRE, на вас не распространяется защита меморандума (ст. 1).",
+      "tg": "Агар шартнома дар MOHRE ба қайд гирифта нашуда бошад, ҳимояи ёддошт ба шумо татбиқ намешавад (м. 1).",
+      "en": "If your contract is not registered with MOHRE, the MoU's protection does not cover you (Art. 1)."
+     },
+     {
+      "ru": "Предложение «работы в Дубае» без договора и разрешения на работу — признак обмана.",
+      "tg": "Пешниҳоди «кор дар Дубай» бе шартнома ва иҷозати корӣ — нишонаи фиреб.",
+      "en": "A “job in Dubai” offer without a contract and work permit is a sign of fraud."
+     }
+    ],
+    "where_to_go": {
+     "ru": "Министерство труда РТ и лицензированные агентства; договор и разрешение на работу — через Министерство людских ресурсов и эмиратизации ОАЭ (MOHRE), споры — тоже в MOHRE.",
+     "tg": "Вазорати меҳнати ҶТ ва агентиҳои дорои иҷозатнома; шартнома ва иҷозати корӣ — тавассути Вазорати захираҳои инсонӣ ва амороткунонии АМА (MOHRE), баҳсҳо — низ дар MOHRE.",
+     "en": "Tajikistan's Ministry of Labour and licensed agencies; contract and work permit via the UAE Ministry of Human Resources & Emiratisation (MOHRE), which also handles disputes."
+    }
+   }
+  },
+  {
+   "code": "KZ",
+   "flag": "🇰🇿",
+   "name": {
+    "ru": "Казахстан",
+    "tg": "Қазоқистон",
+    "en": "Kazakhstan"
+   },
+   "has_agreement": true,
+   "official_recruitment": null,
+   "agreements": [
+    {
+     "title": {
+      "ru": "Соглашение о трудовой деятельности",
+      "tg": "Созишнома дар бораи фаъолияти меҳнатӣ",
+      "en": "Agreement on labour activity"
+     }
+    },
+    {
+     "title": {
+      "ru": "Соглашение о сотрудничестве в области миграции",
+      "tg": "Созишнома дар бораи ҳамкорӣ дар соҳаи муҳоҷират",
+      "en": "Agreement on cooperation in the field of migration"
+     }
+    }
+   ],
+   "details": null
+  },
+  {
+   "code": "KG",
+   "flag": "🇰🇬",
+   "name": {
+    "ru": "Кыргызстан",
+    "tg": "Қирғизистон",
+    "en": "Kyrgyzstan"
+   },
+   "has_agreement": true,
+   "official_recruitment": null,
+   "agreements": [
+    {
+     "title": {
+      "ru": "Соглашение о трудовой деятельности и социальной защите трудящихся-мигрантов",
+      "tg": "Созишнома дар бораи фаъолияти меҳнатӣ ва ҳифзи иҷтимоии муҳоҷирони меҳнатӣ",
+      "en": "Agreement on labour activity and social protection of migrant workers"
+     }
+    }
+   ],
+   "details": null
+  },
+  {
+   "code": "BY",
+   "flag": "🇧🇾",
+   "name": {
+    "ru": "Беларусь",
+    "tg": "Беларус",
+    "en": "Belarus"
+   },
+   "has_agreement": true,
+   "official_recruitment": null,
+   "agreements": [
+    {
+     "title": {
+      "ru": "Соглашение о временной трудовой деятельности граждан",
+      "tg": "Созишнома дар бораи фаъолияти муваққатии меҳнатии шаҳрвандон",
+      "en": "Agreement on temporary labour activity of citizens"
+     }
+    }
+   ],
+   "details": null
+  },
+  {
+   "code": "AZ",
+   "flag": "🇦🇿",
+   "name": {
+    "ru": "Азербайджан",
+    "tg": "Озарбойҷон",
+    "en": "Azerbaijan"
+   },
+   "has_agreement": true,
+   "official_recruitment": null,
+   "agreements": [
+    {
+     "title": {
+      "ru": "Соглашение министерств труда о сотрудничестве в области труда и занятости",
+      "tg": "Созишномаи вазоратҳои меҳнат оид ба ҳамкорӣ дар соҳаи меҳнат ва шуғл",
+      "en": "Ministries of Labour agreement on labour and employment"
+     }
+    },
+    {
+     "title": {
+      "ru": "Соглашение о сотрудничестве в области миграции",
+      "tg": "Созишнома дар бораи ҳамкорӣ дар соҳаи муҳоҷират",
+      "en": "Agreement on cooperation in the field of migration"
+     }
+    }
+   ],
+   "details": null
+  },
+  {
+   "code": "JP",
+   "flag": "🇯🇵",
+   "name": {
+    "ru": "Япония",
+    "tg": "Ҷопон",
+    "en": "Japan"
+   },
+   "has_agreement": true,
+   "official_recruitment": null,
+   "agreements": [
+    {
+     "title": {
+      "ru": "Меморандум о сотрудничестве по системе «Особо квалифицированный работник» (SSW)",
+      "tg": "Ёддошт дар бораи ҳамкорӣ оид ба низоми «Коргари махсуси ихтисосманд» (SSW)",
+      "en": "Memorandum of Cooperation on Specified Skilled Workers (SSW)"
+     }
+    }
+   ],
+   "details": null
+  },
+  {
+   "code": "CN",
+   "flag": "🇨🇳",
+   "name": {
+    "ru": "Китай",
+    "tg": "Чин",
+    "en": "China"
+   },
+   "has_agreement": true,
+   "official_recruitment": null,
+   "agreements": [
+    {
+     "title": {
+      "ru": "Меморандум о сотрудничестве в сфере трудовых ресурсов",
+      "tg": "Ёддошт оид ба ҳамкорӣ дар соҳаи захираҳои меҳнатӣ",
+      "en": "Memorandum on cooperation in labour resources"
+     }
+    }
+   ],
+   "details": null
+  },
+  {
+   "code": "TR",
+   "flag": "🇹🇷",
+   "name": {
+    "ru": "Турция",
+    "tg": "Туркия",
+    "en": "Türkiye"
+   },
+   "has_agreement": true,
+   "official_recruitment": null,
+   "agreements": [
+    {
+     "title": {
+      "ru": "Соглашение между министерствами труда Таджикистана и Турции",
+      "tg": "Созишнома байни вазоратҳои меҳнати Тоҷикистон ва Туркия",
+      "en": "Agreement between the Ministries of Labour of Tajikistan and Türkiye"
+     }
+    }
+   ],
+   "details": null
+  },
+  {
+   "code": "QA",
+   "flag": "🇶🇦",
+   "name": {
+    "ru": "Катар",
+    "tg": "Қатар",
+    "en": "Qatar"
+   },
+   "has_agreement": true,
+   "official_recruitment": null,
+   "agreements": [
+    {
+     "title": {
+      "ru": "Соглашение о регулировании трудоустройства рабочей силы",
+      "tg": "Созишнома дар бораи танзими бо кор таъмин кардани қувваи корӣ",
+      "en": "Agreement on regulation of manpower employment"
+     }
+    },
+    {
+     "title": {
+      "ru": "Меморандум между министерствами труда",
+      "tg": "Ёддошт байни вазоратҳои меҳнат",
+      "en": "MoU between the Ministries of Labour"
+     }
+    }
+   ],
+   "details": null
+  },
+  {
+   "code": "KW",
+   "flag": "🇰🇼",
+   "name": {
+    "ru": "Кувейт",
+    "tg": "Қувайт",
+    "en": "Kuwait"
+   },
+   "has_agreement": true,
+   "official_recruitment": null,
+   "agreements": [
+    {
+     "title": {
+      "ru": "Меморандум о взаимопонимании",
+      "tg": "Ёддошти тафоҳум",
+      "en": "Memorandum of Understanding"
+     }
+    }
+   ],
+   "details": null
+  },
+  {
+   "code": "DE",
+   "flag": "🇩🇪",
+   "name": {
+    "ru": "Германия (Бавария)",
+    "tg": "Олмон (Бавария)",
+    "en": "Germany (Bavaria)"
+   },
+   "has_agreement": true,
+   "official_recruitment": null,
+   "agreements": [
+    {
+     "title": {
+      "ru": "Меморандум о взаимопонимании с Землёй Бавария",
+      "tg": "Ёддошти тафоҳум бо Иёлати Бавария",
+      "en": "MoU with the Free State of Bavaria"
+     }
+    }
+   ],
+   "details": null
+  },
+  {
+   "code": "BE",
+   "flag": "🇧🇪",
+   "name": {
+    "ru": "Бельгия",
+    "tg": "Белгия",
+    "en": "Belgium"
+   },
+   "has_agreement": true,
+   "official_recruitment": null,
+   "agreements": [
+    {
+     "title": {
+      "ru": "Меморандум о взаимопонимании",
+      "tg": "Ёддошти тафоҳум",
+      "en": "Memorandum of Understanding"
+     }
+    }
+   ],
+   "details": null
+  },
+  {
+   "code": "IN",
+   "flag": "🇮🇳",
+   "name": {
+    "ru": "Индия",
+    "tg": "Ҳиндустон",
+    "en": "India"
+   },
+   "has_agreement": true,
+   "official_recruitment": null,
+   "agreements": [
+    {
+     "title": {
+      "ru": "Соглашение о социальных и трудовых отношениях",
+      "tg": "Созишнома дар бораи муносибатҳои иҷтимоӣ ва меҳнатӣ",
+      "en": "Agreement on social and labour relations"
+     }
+    }
+   ],
+   "details": null
+  },
+  {
+   "code": "IR",
+   "flag": "🇮🇷",
+   "name": {
+    "ru": "Иран",
+    "tg": "Эрон",
+    "en": "Iran"
+   },
+   "has_agreement": true,
+   "official_recruitment": null,
+   "agreements": [
+    {
+     "title": {
+      "ru": "Меморандум о взаимопонимании",
+      "tg": "Ёддошти тафоҳум",
+      "en": "Memorandum of Understanding"
+     }
+    }
+   ],
+   "details": null
+  }
+ ]
+}

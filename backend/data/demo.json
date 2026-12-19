@@ -1,0 +1,36 @@
+{
+  "_comment": "Texts for the jury demo. scripts/warmup.py sends them to the running server before the presentation so Gemini answers are cached (LLM_CACHE_TTL_MIN). Paste them exactly as written: the cache key is the exact text + language.",
+  "demo_phone": "+992901234567",
+  "checks": [
+    {
+      "id": "whatsapp_ru",
+      "lang": "ru",
+      "expect": "high",
+      "text": "Салом! Работа в Москве на стройке, 150 000 руб. в месяц, жильё бесплатно. Оформление 3000 сомони на карту, договор подпишете на месте. Срочно, мест мало! Пишите в WhatsApp +992 90 123 45 67"
+    },
+    {
+      "id": "whatsapp_tg",
+      "lang": "tg",
+      "expect": "high",
+      "text": "Салом! Кор дар Маскав, сохтмон, музди моҳона 150 000 рубл, манзил ройгон. Барои ҳуҷҷат 3000 сомонӣ ба корт гузаронед, шартнома дар ҷой. Зуд, ҷой кам аст! WhatsApp +992 90 123 45 67"
+    },
+    {
+      "id": "korea_paid_info",
+      "lang": "ru",
+      "expect": "high",
+      "text": "Работа в Южной Корее по EPS без экзамена! Консультация и список работодателей — 500 сомони, оплата заранее на карту. Пишите в Telegram @korea_job_fast"
+    },
+    {
+      "id": "dubai_en",
+      "lang": "en",
+      "expect": "high",
+      "text": "URGENT hiring for Dubai hotels! Salary $3000 + free housing. No contract needed, sign on arrival. Pay visa processing fee $400 to my card. WhatsApp only."
+    },
+    {
+      "id": "legit_ru",
+      "lang": "ru",
+      "expect": "low",
+      "text": "ООО «СтройИнвест» (лицензия частного агентства занятости № 0123) набирает монтажников в Казань. Зарплата 85 000 руб., официальное трудоустройство, трудовой договор подписывается до выезда, никаких платежей с работника. Офис: г. Душанбе, ул. Рудаки 10."
+    }
+  ]
+}

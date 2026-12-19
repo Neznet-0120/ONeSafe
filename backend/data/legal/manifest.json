@@ -1,0 +1,240 @@
+{
+  "_comment": "Legal knowledge base for RAG. scripts/load_legal.py reads these files, splits them by article, embeds and stores them in legal_chunks. 'short' is used to build citations shown to users, e.g. 'Закон РТ «О миграции», ст. 17'. Files ending in .txt are excerpts transcribed from scanned originals.",
+  "docs": {
+    "law": {
+      "country": null,
+      "unit": "article",
+      "title": {
+        "ru": "Закон Республики Таджикистан «О миграции» от 21.10.2026 № 2300",
+        "tg": "Қонуни Ҷумҳурии Тоҷикистон «Дар бораи муҳоҷират» аз 21.10.2026, № 2300",
+        "en": "Law of the Republic of Tajikistan “On Migration”, 21 October 2026, No. 2300"
+      },
+      "short": {
+        "ru": "Закон РТ «О миграции»",
+        "tg": "Қонуни ҶТ «Дар бораи муҳоҷират»",
+        "en": "Law of the RT “On Migration”"
+      }
+    },
+    "ru_labour": {
+      "country": "RU",
+      "unit": "article",
+      "title": {
+        "ru": "Соглашение между Правительством РФ и Правительством РТ о трудовой деятельности и защите прав граждан (2004)",
+        "tg": "Созишнома байни Ҳукумати ФР ва Ҳукумати ҶТ дар бораи фаъолияти меҳнатӣ ва ҳифзи ҳуқуқи шаҳрвандон (2004)",
+        "en": "RF–RT Agreement on labour activity and protection of citizens' rights (2004)"
+      },
+      "short": {
+        "ru": "Соглашение РФ–РТ о трудовой деятельности",
+        "tg": "Созишномаи ФР–ҶТ оид ба фаъолияти меҳнатӣ",
+        "en": "RF–RT labour agreement"
+      }
+    },
+    "ru_org": {
+      "country": "RU",
+      "unit": "article",
+      "title": {
+        "ru": "Соглашение между Правительством РФ и Правительством РТ об организованном наборе граждан РТ",
+        "tg": "Созишнома байни Ҳукумати ФР ва Ҳукумати ҶТ дар бораи ҷалби муташаккилонаи шаҳрвандони ҶТ",
+        "en": "RF–RT Agreement on organized recruitment of citizens of Tajikistan"
+      },
+      "short": {
+        "ru": "Соглашение РФ–РТ об оргнаборе",
+        "tg": "Созишномаи ФР–ҶТ оид ба ҷалби муташаккилона",
+        "en": "RF–RT organized recruitment agreement"
+      }
+    },
+    "kr_eps": {
+      "country": "KR",
+      "unit": "paragraph",
+      "title": {
+        "ru": "Меморандум между Минтрудом РТ и Министерством занятости и труда Республики Корея о направлении работников по системе EPS",
+        "tg": "Ёддошти тафоҳум байни Вазорати меҳнати ҶТ ва Вазорати шуғл ва меҳнати Ҷумҳурии Корея оид ба фиристодани коргарон тибқи низоми EPS",
+        "en": "MoU between the MLMEP of Tajikistan and the Ministry of Employment and Labor of Korea on sending workers under the EPS"
+      },
+      "short": {
+        "ru": "Меморандум РТ–Корея (EPS)",
+        "tg": "Ёддошти ҶТ–Корея (EPS)",
+        "en": "RT–Korea EPS MoU"
+      }
+    },
+    "ae_mou": {
+      "country": "AE",
+      "unit": "article",
+      "title": {
+        "ru": "Меморандум между Правительством РТ и Правительством ОАЭ в области трудовых ресурсов (2018)",
+        "tg": "Ёддошти тафоҳум байни Ҳукумати ҶТ ва Ҳукумати АМА дар соҳаи захираҳои меҳнатӣ (2018)",
+        "en": "MoU between the Governments of Tajikistan and the UAE in the field of manpower (2018)"
+      },
+      "short": {
+        "ru": "Меморандум РТ–ОАЭ",
+        "tg": "Ёддошти ҶТ–АМА",
+        "en": "RT–UAE MoU"
+      }
+    },
+    "kz_migration": {
+      "country": "KZ",
+      "unit": "article",
+      "title": {
+        "ru": "Соглашение между Правительством РТ и Правительством РК о сотрудничестве в области миграции",
+        "tg": "Созишнома байни Ҳукумати ҶТ ва Ҳукумати ҶҚ дар бораи ҳамкорӣ дар соҳаи муҳоҷират",
+        "en": "RT–Kazakhstan Agreement on cooperation in the field of migration"
+      },
+      "short": {
+        "ru": "Соглашение РТ–Казахстан о миграции",
+        "tg": "Созишномаи ҶТ–Қазоқистон оид ба муҳоҷират",
+        "en": "RT–Kazakhstan migration agreement"
+      }
+    },
+    "kg_labour": {
+      "country": "KG",
+      "unit": "article",
+      "title": {
+        "ru": "Соглашение между РТ и КР о трудовой деятельности и социальной защите трудящихся-мигрантов",
+        "tg": "Созишнома байни ҶТ ва ҶҚ дар бораи фаъолияти меҳнатӣ ва ҳифзи иҷтимоии муҳоҷирони меҳнатӣ",
+        "en": "RT–Kyrgyzstan Agreement on labour activity of migrant workers"
+      },
+      "short": {
+        "ru": "Соглашение РТ–Кыргызстан о трудовой деятельности",
+        "tg": "Созишномаи ҶТ–Қирғизистон оид ба фаъолияти меҳнатӣ",
+        "en": "RT–Kyrgyzstan labour agreement"
+      }
+    },
+    "by_labour": {
+      "country": "BY",
+      "unit": "article",
+      "title": {
+        "ru": "Соглашение между Правительством РТ и Правительством Республики Беларусь о временной трудовой деятельности граждан",
+        "tg": "Созишнома байни Ҳукумати ҶТ ва Ҳукумати Ҷумҳурии Беларус дар бораи фаъолияти муваққатии меҳнатии шаҳрвандон",
+        "en": "RT–Belarus Agreement on temporary labour activity of citizens"
+      },
+      "short": {
+        "ru": "Соглашение РТ–Беларусь о временной трудовой деятельности",
+        "tg": "Созишномаи ҶТ–Беларус оид ба фаъолияти муваққатии меҳнатӣ",
+        "en": "RT–Belarus labour agreement"
+      }
+    },
+    "az_labour": {
+      "country": "AZ",
+      "unit": "article",
+      "title": {
+        "ru": "Соглашение между Минтрудом РТ и Минтрудом Азербайджанской Республики о сотрудничестве в области труда и занятости",
+        "tg": "Созишнома байни Вазорати меҳнати ҶТ ва Вазорати меҳнати Ҷумҳурии Озарбойҷон дар соҳаи меҳнат ва шуғл",
+        "en": "RT–Azerbaijan Ministries of Labour agreement on labour and employment"
+      },
+      "short": {
+        "ru": "Соглашение РТ–Азербайджан о труде и занятости",
+        "tg": "Созишномаи ҶТ–Озарбойҷон оид ба меҳнат ва шуғл",
+        "en": "RT–Azerbaijan labour agreement"
+      }
+    },
+    "az_migration": {
+      "country": "AZ",
+      "unit": "article",
+      "title": {
+        "ru": "Соглашение между Правительством Азербайджанской Республики и Правительством РТ о сотрудничестве в области миграции",
+        "tg": "Созишнома байни Ҳукумати Ҷумҳурии Озарбойҷон ва Ҳукумати ҶТ дар бораи ҳамкорӣ дар соҳаи муҳоҷират",
+        "en": "Azerbaijan–RT Agreement on cooperation in the field of migration"
+      },
+      "short": {
+        "ru": "Соглашение РТ–Азербайджан о миграции",
+        "tg": "Созишномаи ҶТ–Озарбойҷон оид ба муҳоҷират",
+        "en": "RT–Azerbaijan migration agreement"
+      }
+    },
+    "cn_memo": {
+      "country": "CN",
+      "unit": "article",
+      "title": {
+        "ru": "Меморандум между Минтрудом РТ и Министерством коммерции КНР о сотрудничестве в сфере трудовых ресурсов",
+        "tg": "Ёддошт байни Вазорати меҳнати ҶТ ва Вазорати тиҷорати ҶМЧ оид ба ҳамкорӣ дар соҳаи захираҳои меҳнатӣ",
+        "en": "MoU between the MLMEP of Tajikistan and the Ministry of Commerce of China on labour resources"
+      },
+      "short": {
+        "ru": "Меморандум РТ–Китай",
+        "tg": "Ёддошти ҶТ–Чин",
+        "en": "RT–China MoU"
+      }
+    },
+    "be_mou": {
+      "country": "BE",
+      "unit": "article",
+      "title": {
+        "ru": "Меморандум о взаимопонимании между РТ и Королевством Бельгия",
+        "tg": "Ёддошти тафоҳум байни ҶТ ва Подшоҳии Белгия",
+        "en": "MoU between the Republic of Tajikistan and the Kingdom of Belgium"
+      },
+      "short": {
+        "ru": "Меморандум РТ–Бельгия",
+        "tg": "Ёддошти ҶТ–Белгия",
+        "en": "RT–Belgium MoU"
+      }
+    }
+  },
+  "files": [
+    {
+      "doc": "law",
+      "file": "law_tg.docx",
+      "lang": "tg"
+    },
+    {
+      "doc": "law",
+      "file": "law_en.docx",
+      "lang": "en"
+    },
+    {
+      "doc": "ru_labour",
+      "file": "ru_labour_2004.pdf",
+      "lang": "ru"
+    },
+    {
+      "doc": "ru_org",
+      "file": "ru_org_recruitment.txt",
+      "lang": "ru"
+    },
+    {
+      "doc": "kr_eps",
+      "file": "kr_eps_mou.txt",
+      "lang": "en"
+    },
+    {
+      "doc": "ae_mou",
+      "file": "ae_mou_2018.txt",
+      "lang": "en"
+    },
+    {
+      "doc": "kz_migration",
+      "file": "kz_migration.pdf",
+      "lang": "ru"
+    },
+    {
+      "doc": "kg_labour",
+      "file": "kg_labour.pdf",
+      "lang": "ru"
+    },
+    {
+      "doc": "by_labour",
+      "file": "by_labour.pdf",
+      "lang": "ru"
+    },
+    {
+      "doc": "az_labour",
+      "file": "az_labour.pdf",
+      "lang": "ru"
+    },
+    {
+      "doc": "az_migration",
+      "file": "az_migration.pdf",
+      "lang": "ru"
+    },
+    {
+      "doc": "cn_memo",
+      "file": "cn_memorandum.pdf",
+      "lang": "ru"
+    },
+    {
+      "doc": "be_mou",
+      "file": "be_mou.pdf",
+      "lang": "en"
+    }
+  ]
+}

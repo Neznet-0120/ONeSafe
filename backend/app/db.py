@@ -1,0 +1,126 @@
+"""SQLite via aiosqlite. One shared connection per process (aiosqlite serializes
+calls on its own thread), WAL mode so scripts can run while the server is up."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from pathlib import Path
+
+import aiosqlite
+import numpy as np
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS checks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    source TEXT NOT NULL,              -- app / share / email / voice / seed
+    lang TEXT NOT NULL,
+    input_text TEXT,                   -- card numbers masked before storing
+    extracted_text TEXT,
+    risk_level TEXT NOT NULL,
+    result_json TEXT NOT NULL,         -- ready response per contract 4.1
+    identifiers_json TEXT,             -- [{kind, value_hash, display}] (no raw cards)
+    embedding BLOB,
+    fallback INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_checks_created ON checks(created_at);
+
+CREATE TABLE IF NOT EXISTS reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    check_id INTEGER REFERENCES checks(id),
+    scheme_type TEXT NOT NULL,
+    country TEXT,
+    channel TEXT NOT NULL,
+    ad_text TEXT,
+    embedding BLOB,
+    lang TEXT,
+    seeded INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_reports_created ON reports(created_at);
+
+CREATE TABLE IF NOT EXISTS identifiers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    report_id INTEGER NOT NULL REFERENCES reports(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,                -- phone / card / username / url
+    value_hash TEXT NOT NULL,
+    display TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_identifiers_hash ON identifiers(value_hash);
+
+CREATE TABLE IF NOT EXISTS legal_chunks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    doc_key TEXT NOT NULL,             -- law / agreement id, used for labels
+    doc_title TEXT NOT NULL,
+    country TEXT,                      -- NULL for the national law
+    article TEXT,                      -- "17" / "7" / "¶3"
+    lang TEXT NOT NULL,
+    text TEXT NOT NULL,
+    embedding BLOB
+);
+
+CREATE TABLE IF NOT EXISTS sim_sessions (
+    id TEXT PRIMARY KEY,
+    scenario_id TEXT NOT NULL,
+    lang TEXT NOT NULL,
+    messages_json TEXT NOT NULL,
+    finished INTEGER NOT NULL DEFAULT 0,
+    score INTEGER,
+    result_json TEXT,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS admin_tokens (
+    token TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL
+);
+"""
+
+_conn: aiosqlite.Connection | None = None
+
+
+def utcnow() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+async def connect(path: Path) -> aiosqlite.Connection:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = await aiosqlite.connect(path)
+    conn.row_factory = aiosqlite.Row
+    await conn.execute("PRAGMA journal_mode=WAL")
+    await conn.execute("PRAGMA foreign_keys=ON")
+    await conn.executescript(SCHEMA)
+    await conn.commit()
+    return conn
+
+
+async def init_db(path: Path) -> aiosqlite.Connection:
+    global _conn
+    if _conn is None:
+        _conn = await connect(path)
+    return _conn
+
+
+async def close_db() -> None:
+    global _conn
+    if _conn is not None:
+        await _conn.close()
+        _conn = None
+
+
+def get_db() -> aiosqlite.Connection:
+    if _conn is None:
+        raise RuntimeError("Database is not initialised")
+    return _conn
+
+
+def vec_to_blob(vec: np.ndarray | list[float] | None) -> bytes | None:
+    if vec is None:
+        return None
+    return np.asarray(vec, dtype=np.float32).tobytes()
+
+
+def blob_to_vec(blob: bytes | None) -> np.ndarray | None:
+    if not blob:
+        return None
+    return np.frombuffer(blob, dtype=np.float32)

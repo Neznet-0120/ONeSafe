@@ -1,0 +1,74 @@
+"""GeminiClient behaviour with a fake SDK client: failover, JSON retry, circuit breaker."""
+
+import asyncio
+from types import SimpleNamespace
+
+import pytest
+from google.genai import errors as genai_errors
+
+from app.config import settings
+from app.schemas import Analysis
+from app.services.llm import GeminiClient, LLMError
+
+GOOD = '{"risk_level":"high","summary":"s","red_flags":[],"questions":["a","b","c"],"suggested_reply":"r"}'
+
+
+class FakeModels:
+    def __init__(self, script):
+        self.script = list(script)
+        self.calls = []
+
+    async def generate_content(self, **kw):
+        self.calls.append(kw)
+        item = self.script.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return SimpleNamespace(text=item)
+
+
+def make_client(monkeypatch, primary, backup=None):
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "k1")
+    monkeypatch.setattr(settings, "GEMINI_API_KEY_BACKUP", "k2" if backup is not None else "")
+    monkeypatch.setattr(settings, "LLM_DISABLED", False)
+    monkeypatch.setattr(settings, "LLM_THINKING_BUDGET", 0)
+    c = GeminiClient()
+    fakes = {"k1": FakeModels(primary), "k2": FakeModels(backup or [])}
+    c._client = lambda key: SimpleNamespace(aio=SimpleNamespace(models=fakes[key]))
+    return c, fakes
+
+
+def test_valid_json_and_real_config(monkeypatch):
+    c, fakes = make_client(monkeypatch, [GOOD])
+    out = asyncio.run(c.generate_json(["prompt"], Analysis))
+    assert out.risk_level == "high"
+    cfg = fakes["k1"].calls[0]["config"]          # a real types.GenerateContentConfig
+    assert cfg.response_mime_type == "application/json"
+    assert "$ref" not in str(cfg.response_json_schema)
+    assert cfg.thinking_config.thinking_budget == 0
+
+
+def test_invalid_json_retried_once(monkeypatch):
+    c, fakes = make_client(monkeypatch, ["not json", GOOD])
+    assert asyncio.run(c.generate_json(["p"], Analysis)).summary == "s"
+    assert "Верни только JSON" in fakes["k1"].calls[1]["contents"][-1]
+    c, _ = make_client(monkeypatch, ["bad", "still bad"])
+    with pytest.raises(LLMError):
+        asyncio.run(c.generate_json(["p"], Analysis))
+
+
+def test_429_fails_over_to_backup_key(monkeypatch):
+    c, fakes = make_client(monkeypatch, [genai_errors.ClientError(429, {"error": {"message": "quota"}})], [GOOD])
+    assert asyncio.run(c.generate_json(["p"], Analysis)).risk_level == "high"
+    assert len(fakes["k2"].calls) == 1
+
+
+def test_network_error_trips_breaker(monkeypatch):
+    c, fakes = make_client(monkeypatch, [ConnectionError("offline"), GOOD])
+    with pytest.raises(LLMError):
+        asyncio.run(c.generate_json(["p"], Analysis))
+    assert not c.available                         # cooling down: next calls skip the network
+    with pytest.raises(LLMError):
+        asyncio.run(c.generate_json(["p"], Analysis))
+    assert len(fakes["k1"].calls) == 1
+    c.reset()
+    assert asyncio.run(c.generate_json(["p"], Analysis)).risk_level == "high"

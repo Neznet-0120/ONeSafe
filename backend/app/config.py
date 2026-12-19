@@ -1,0 +1,76 @@
+"""Settings loaded from .env (see .env.example).
+
+Relative paths are resolved against the backend/ directory, not the current
+working directory, so scripts and uvicorn behave the same wherever they are run.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent.parent  # backend/
+load_dotenv(BASE_DIR / ".env")
+
+
+def _path(value: str) -> Path:
+    p = Path(value)
+    return p if p.is_absolute() else (BASE_DIR / p).resolve()
+
+
+def _bool(value: str | None, default: bool = False) -> bool:
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _env(name: str, default: str = "") -> str:
+    return os.getenv(name, default).strip()
+
+
+@dataclass
+class Settings:
+    GEMINI_API_KEY: str = field(default_factory=lambda: _env("GEMINI_API_KEY"))
+    GEMINI_API_KEY_BACKUP: str = field(default_factory=lambda: _env("GEMINI_API_KEY_BACKUP"))
+    LLM_MODEL: str = field(default_factory=lambda: _env("LLM_MODEL", "gemini-2.5-flash"))
+    EMBED_MODEL: str = field(default_factory=lambda: _env("EMBED_MODEL", "gemini-embedding-001"))
+    EMBED_DIM: int = field(default_factory=lambda: int(_env("EMBED_DIM", "768")))
+    LLM_TIMEOUT_S: float = field(default_factory=lambda: float(_env("LLM_TIMEOUT_S", "20")))
+    # Empty = model default. 0 disables "thinking" on Gemini 2.5 Flash (much faster answers).
+    LLM_THINKING_BUDGET: int | None = field(
+        default_factory=lambda: int(_env("LLM_THINKING_BUDGET")) if _env("LLM_THINKING_BUDGET") else None
+    )
+    LLM_DISABLED: bool = field(default_factory=lambda: _bool(os.getenv("LLM_DISABLED")))
+
+    DB_PATH: Path = field(default_factory=lambda: _path(_env("DB_PATH", "./onesafe.db")))
+    ADMIN_PASSWORD: str = field(default_factory=lambda: _env("ADMIN_PASSWORD", "change-me"))
+    ADMIN_TOKEN_TTL_H: int = field(default_factory=lambda: int(_env("ADMIN_TOKEN_TTL_H", "12")))
+    HASH_SALT: str = field(default_factory=lambda: _env("HASH_SALT", "dev-salt-change-me"))
+
+    SIMILARITY_THRESHOLD: float = field(default_factory=lambda: float(_env("SIMILARITY_THRESHOLD", "0.85")))
+    LEXICAL_THRESHOLD: float = field(default_factory=lambda: float(_env("LEXICAL_THRESHOLD", "0.55")))
+
+    FRONTEND_DIR: Path = field(default_factory=lambda: _path(_env("FRONTEND_DIR", "../frontend")))
+    CORS_ORIGINS: list[str] = field(
+        default_factory=lambda: [o.strip() for o in _env("CORS_ORIGINS", "http://localhost:5500").split(",") if o.strip()]
+    )
+
+    RATE_LIMIT_PER_MIN: int = field(default_factory=lambda: int(_env("RATE_LIMIT_PER_MIN", "20")))
+    TRUST_PROXY: bool = field(default_factory=lambda: _bool(os.getenv("TRUST_PROXY"), True))
+    TZ_OFFSET_HOURS: int = field(default_factory=lambda: int(_env("TZ_OFFSET_HOURS", "5")))  # Asia/Dushanbe
+
+    MAX_IMAGE_BYTES: int = 5 * 1024 * 1024
+    MAX_AUDIO_BYTES: int = 10 * 1024 * 1024
+
+    DATA_DIR: Path = BASE_DIR / "data"
+    PROMPTS_DIR: Path = BASE_DIR / "app" / "prompts"
+
+    @property
+    def llm_enabled(self) -> bool:
+        return bool(self.GEMINI_API_KEY) and not self.LLM_DISABLED
+
+
+settings = Settings()

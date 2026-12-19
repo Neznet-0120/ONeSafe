@@ -1,0 +1,202 @@
+"""Gemini client: structured JSON generation, plain text, embeddings.
+
+Reliability rules (spec 5.4):
+- async client, hard timeout LLM_TIMEOUT_S;
+- invalid JSON → one retry with "return only JSON";
+- 429 on the primary key → retry on GEMINI_API_KEY_BACKUP;
+- anything else → LLMError, the caller switches to the rule-based fallback.
+Plus a circuit breaker: after a network failure/timeout the LLM is skipped for
+COOLDOWN_S so an offline demo answers instantly instead of waiting 20 s per call.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import copy
+import logging
+import time
+from typing import Any, Sequence, TypeVar
+
+import numpy as np
+from pydantic import BaseModel, ValidationError
+
+from app.config import settings
+
+log = logging.getLogger("onesafe.llm")
+
+T = TypeVar("T", bound=BaseModel)
+COOLDOWN_S = 45.0
+
+
+class LLMError(Exception):
+    pass
+
+
+def inline_schema(model: type[BaseModel]) -> dict[str, Any]:
+    """Pydantic JSON schema with $refs inlined and keys Gemini dislikes removed."""
+    schema = model.model_json_schema()
+    defs = schema.pop("$defs", {})
+
+    def walk(node: Any) -> Any:
+        if isinstance(node, dict):
+            if "$ref" in node:
+                return walk(copy.deepcopy(defs[node["$ref"].split("/")[-1]]))
+            return {k: walk(v) for k, v in node.items() if k not in ("title", "default", "examples")}
+        if isinstance(node, list):
+            return [walk(v) for v in node]
+        return node
+
+    return walk(schema)
+
+
+class GeminiClient:
+    def __init__(self) -> None:
+        self._clients: dict[str, Any] = {}
+        self._down_until = 0.0
+
+    # ------------------------------------------------------------ plumbing
+    @property
+    def enabled(self) -> bool:
+        return settings.llm_enabled
+
+    @property
+    def available(self) -> bool:
+        return self.enabled and time.monotonic() >= self._down_until
+
+    def _client(self, key: str):
+        if key not in self._clients:
+            from google import genai
+            from google.genai import types
+
+            self._clients[key] = genai.Client(
+                api_key=key,
+                http_options=types.HttpOptions(timeout=int(settings.LLM_TIMEOUT_S * 1000)),
+            )
+        return self._clients[key]
+
+    def _keys(self) -> list[str]:
+        return [k for k in (settings.GEMINI_API_KEY, settings.GEMINI_API_KEY_BACKUP) if k]
+
+    def _trip(self, reason: str) -> None:
+        self._down_until = time.monotonic() + COOLDOWN_S
+        log.warning("LLM unavailable (%s); using fallback for %.0fs", reason, COOLDOWN_S)
+
+    def reset(self) -> None:
+        self._down_until = 0.0
+
+    async def _call(self, fn_name: str, **kwargs) -> Any:
+        """Call client.aio.models.<fn_name> with timeout and backup-key failover on 429."""
+        if not self.available:
+            raise LLMError("llm disabled or cooling down")
+        from google.genai import errors as genai_errors
+
+        last_exc: Exception | None = None
+        for i, key in enumerate(self._keys()):
+            fn = getattr(self._client(key).aio.models, fn_name)
+            try:
+                return await asyncio.wait_for(fn(**kwargs), timeout=settings.LLM_TIMEOUT_S)
+            except genai_errors.APIError as exc:
+                last_exc = exc
+                if exc.code == 429 and i == 0 and len(self._keys()) > 1:
+                    log.warning("429 on primary key, retrying with backup key")
+                    continue
+                if exc.code in (401, 403):
+                    self._trip(f"auth error {exc.code}")
+                elif exc.code == 429:
+                    log.warning("Gemini quota exceeded (429)")
+                raise LLMError(f"api error {exc.code}") from exc
+            except (asyncio.TimeoutError, TimeoutError) as exc:
+                self._trip("timeout")
+                raise LLMError("timeout") from exc
+            except Exception as exc:  # network errors, DNS, SSL…
+                self._trip(type(exc).__name__)
+                raise LLMError(str(exc)) from exc
+        raise LLMError(f"all keys failed: {last_exc}")
+
+    def _config(self, *, system: str | None, schema: type[BaseModel] | None, temperature: float):
+        from google.genai import types
+
+        kwargs: dict[str, Any] = {"temperature": temperature}
+        if system:
+            kwargs["system_instruction"] = system
+        if schema is not None:
+            kwargs["response_mime_type"] = "application/json"
+            kwargs["response_json_schema"] = inline_schema(schema)
+        if settings.LLM_THINKING_BUDGET is not None:
+            kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=settings.LLM_THINKING_BUDGET)
+        return types.GenerateContentConfig(**kwargs)
+
+    # ------------------------------------------------------------ public API
+    @staticmethod
+    def image_part(data: bytes, mime_type: str):
+        from google.genai import types
+
+        return types.Part.from_bytes(data=data, mime_type=mime_type)
+
+    async def generate_json(
+        self,
+        contents: Sequence[Any],
+        schema: type[T],
+        *,
+        system: str | None = None,
+        temperature: float = 0.2,
+    ) -> T:
+        contents = list(contents)
+        config = self._config(system=system, schema=schema, temperature=temperature)
+        for attempt in range(2):
+            resp = await self._call("generate_content", model=settings.LLM_MODEL, contents=contents, config=config)
+            text = (getattr(resp, "text", None) or "").strip()
+            try:
+                return schema.model_validate_json(_strip_fences(text))
+            except ValidationError as exc:
+                if attempt == 0:
+                    log.info("Invalid JSON from model, retrying once")
+                    contents = contents + ["Верни только JSON по схеме. Return only JSON matching the schema."]
+                    continue
+                raise LLMError("invalid JSON after retry") from exc
+        raise LLMError("unreachable")
+
+    async def generate_text(self, contents: Sequence[Any], *, system: str | None = None,
+                            temperature: float = 0.0) -> str:
+        config = self._config(system=system, schema=None, temperature=temperature)
+        resp = await self._call("generate_content", model=settings.LLM_MODEL, contents=list(contents), config=config)
+        return (getattr(resp, "text", None) or "").strip()
+
+    async def embed(self, texts: Sequence[str], *, task_type: str = "SEMANTIC_SIMILARITY") -> list[np.ndarray]:
+        """Unit-normalized float32 vectors. Batches of 100 (API limit)."""
+        from google.genai import types
+
+        out: list[np.ndarray] = []
+        cfg = types.EmbedContentConfig(task_type=task_type, output_dimensionality=settings.EMBED_DIM)
+        items = [t[:8000] if t else " " for t in texts]
+        for start in range(0, len(items), 100):
+            resp = await self._call("embed_content", model=settings.EMBED_MODEL,
+                                    contents=items[start:start + 100], config=cfg)
+            for e in resp.embeddings:
+                v = np.asarray(e.values, dtype=np.float32)
+                n = float(np.linalg.norm(v))
+                out.append(v / n if n else v)
+        if len(out) != len(items):
+            raise LLMError("embedding count mismatch")
+        return out
+
+    async def embed_one(self, text: str, *, task_type: str = "SEMANTIC_SIMILARITY") -> np.ndarray | None:
+        """Embedding or None (never raises) — similarity search is best-effort."""
+        if not text.strip() or not self.available:
+            return None
+        try:
+            return (await self.embed([text], task_type=task_type))[0]
+        except LLMError as exc:
+            log.info("Embedding failed: %s", exc)
+            return None
+
+
+def _strip_fences(text: str) -> str:
+    if text.startswith("```"):
+        text = text.strip("`")
+        if text.lower().startswith("json"):
+            text = text[4:]
+    return text.strip()
+
+
+llm = GeminiClient()

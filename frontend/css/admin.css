@@ -1,6 +1,8 @@
 /* Панель IOM — десктопная вёрстка. Цвета — переменные из app.css. */
 
-body.admin { background: var(--surface); }
+/* display: block — отменяет сетку «боковое меню + контент» из app.css (≥1024px):
+   иначе шапка панели попадает в узкую левую колонку. */
+body.admin { display: block; background: var(--surface); }
 
 .admin-header {
   position: sticky; top: 0; z-index: 20;

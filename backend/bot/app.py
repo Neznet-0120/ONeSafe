@@ -79,7 +79,8 @@ class OneSafeBot:
         code = (tg_lang or "")[:2]
         return code if code in ("ru",) else DEFAULT_LANG   # Telegram in Russian → ru, else Tajik
 
-    async def _error(self, chat_id: int, lang: str, exc: ApiError, *, voice: bool = False) -> None:
+    @staticmethod
+    def _error_text(lang: str, exc: ApiError, *, voice: bool = False) -> str:
         if voice and exc.status in (400, 503):
             key = "voice_unavailable"
         elif exc.status == 400:
@@ -87,7 +88,10 @@ class OneSafeBot:
         else:
             key = ERROR_KEYS.get(exc.status, "unavailable")
         log.info("API error %s %s", exc.status, exc.code)
-        await self.tg.send(chat_id, t(key, lang))
+        return t(key, lang)
+
+    async def _error(self, chat_id: int, lang: str, exc: ApiError, *, voice: bool = False) -> None:
+        await self.tg.send(chat_id, self._error_text(lang, exc, voice=voice))
 
     async def _typing(self, chat_id: int) -> None:
         try:
@@ -148,6 +152,13 @@ class OneSafeBot:
         if action == "btn_lang":
             return await self.tg.send(chat_id, t("choose_lang", lang), fmt.lang_keyboard())
 
+        # Text sent as a reply to a photo / voice ("ответь на это фото") → check that photo / voice.
+        replied = msg.get("reply_to_message") or {}
+        if "photo" in replied or (replied.get("document") or {}).get("mime_type", "").startswith("image/"):
+            return await self.check_photo(chat_id, uid, lang, replied, "")
+        if "voice" in replied or "audio" in replied:
+            return await self.check_voice(chat_id, uid, lang, replied)
+
         if uid in self.waiting_number or looks_like_identifier(text):
             asked = uid in self.waiting_number
             self.waiting_number.discard(uid)
@@ -158,31 +169,63 @@ class OneSafeBot:
         await self.check_text(chat_id, uid, lang, text)
 
     # ------------------------------------------------------------ actions
-    async def check_text(self, chat_id: int, uid: str, lang: str, text: str) -> None:
-        await self._typing(chat_id)
+    async def _keep_typing(self, chat_id: int) -> None:
+        """Telegram shows "typing…" for ~5 s; a Gemini check can take 10–20 s."""
+        while True:
+            await asyncio.sleep(4.5)
+            await self._typing(chat_id)
+
+    async def _progress(self, chat_id: int, lang: str, call, render, *, voice: bool = False) -> None:
+        """Answer at once with "⏳ checking…", keep typing, then replace that message with the verdict."""
+        mid = None
         try:
-            res = await self.api.check(uid, lang, text=text)
+            mid = (await self.tg.send(chat_id, t("checking", lang))).get("message_id")
+        except (TelegramError, AttributeError):
+            pass
+        await self._typing(chat_id)
+        typing = asyncio.create_task(self._keep_typing(chat_id))
+        try:
+            res = await call()
         except ApiError as exc:
-            return await self._error(chat_id, lang, exc)
-        body, markup = fmt.check_message(res, lang)
-        await self.tg.send(chat_id, body, markup)
+            text, markup = self._error_text(lang, exc, voice=voice), None
+        else:
+            text, markup = render(res)
+        finally:
+            typing.cancel()
+        if mid:
+            try:
+                await self.tg.call("editMessageText", chat_id=chat_id, message_id=mid, text=text[:4096],
+                                   parse_mode="HTML", reply_markup=markup, link_preview_options={"is_disabled": True})
+                return
+            except TelegramError as exc:
+                log.info("Edit failed (%s); sending a new message", exc)
+        await self.tg.send(chat_id, text, markup)
+
+    async def check_text(self, chat_id: int, uid: str, lang: str, text: str) -> None:
+        await self._progress(chat_id, lang, lambda: self.api.check(uid, lang, text=text),
+                             lambda res: fmt.check_message(res, lang))
 
     async def check_photo(self, chat_id: int, uid: str, lang: str, msg: dict, caption: str) -> None:
         if "photo" in msg:
             sizes = [p for p in msg["photo"] if (p.get("file_size") or 0) <= MAX_IMAGE] or msg["photo"][:1]
             file_id = sizes[-1]["file_id"]
+            mime = "image/jpeg"
         else:
             file_id = msg["document"]["file_id"]
+            mime = msg["document"].get("mime_type") or "image/jpeg"
         await self._typing(chat_id)
         data = await self.tg.download(file_id, MAX_IMAGE)
         if data is None:
             return await self.tg.send(chat_id, t("too_large", lang))
-        try:
-            res = await self.api.check(uid, lang, text=caption or None, image=(data, "image/jpeg"))
-        except ApiError as exc:
-            return await self._error(chat_id, lang, exc)
-        body, markup = fmt.check_message(res, lang)
-        await self.tg.send(chat_id, body, markup)
+
+        def render(res: dict):
+            # AI was unavailable and the rules have no text to read → say so instead of "send the text".
+            if res.get("fallback") and res.get("risk_level") == "unknown":
+                return t("photo_unreadable", lang), None
+            return fmt.check_message(res, lang)
+
+        await self._progress(chat_id, lang, lambda: self.api.check(uid, lang, text=caption or None,
+                                                                   image=(data, mime)), render)
 
     async def check_voice(self, chat_id: int, uid: str, lang: str, msg: dict) -> None:
         media = msg.get("voice") or msg.get("audio")
@@ -190,12 +233,10 @@ class OneSafeBot:
         data = await self.tg.download(media["file_id"], MAX_AUDIO)
         if data is None:
             return await self.tg.send(chat_id, t("too_large", lang))
-        try:
-            res = await self.api.voice(uid, lang, data, media.get("mime_type") or "audio/ogg")
-        except ApiError as exc:
-            return await self._error(chat_id, lang, exc, voice=True)
-        body, markup = fmt.check_message(res, lang, transcript=res.get("extracted_text"))
-        await self.tg.send(chat_id, body, markup)
+        await self._progress(chat_id, lang,
+                             lambda: self.api.voice(uid, lang, data, media.get("mime_type") or "audio/ogg"),
+                             lambda res: fmt.check_message(res, lang, transcript=res.get("extracted_text")),
+                             voice=True)
 
     async def check_identifier(self, chat_id: int, uid: str, lang: str, value: str, *, quiet: bool) -> bool:
         """True if answered. quiet: not an identifier → say nothing (caller runs a full check)."""

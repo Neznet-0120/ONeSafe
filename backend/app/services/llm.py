@@ -83,7 +83,8 @@ class GeminiClient:
 
             self._clients[key] = genai.Client(
                 api_key=key,
-                http_options=types.HttpOptions(timeout=int(settings.LLM_TIMEOUT_S * 1000)),
+                http_options=types.HttpOptions(
+                    timeout=int(max(settings.LLM_TIMEOUT_S, settings.LLM_IMAGE_TIMEOUT_S) * 1000)),
             )
         return self._clients[key]
 
@@ -98,7 +99,7 @@ class GeminiClient:
         self._down_until = 0.0
         self._no_thinking = set()
 
-    async def _call(self, fn_name: str, **kwargs) -> Any:
+    async def _call(self, fn_name: str, *, timeout: float | None = None, **kwargs) -> Any:
         """Call client.aio.models.<fn_name> with timeout and backup-key failover on 429."""
         if not self.available:
             raise LLMError("llm disabled or cooling down")
@@ -111,7 +112,7 @@ class GeminiClient:
         while i < len(keys):
             fn = getattr(self._client(keys[i]).aio.models, fn_name)
             try:
-                return await asyncio.wait_for(fn(**kwargs), timeout=settings.LLM_TIMEOUT_S)
+                return await asyncio.wait_for(fn(**kwargs), timeout=timeout or settings.LLM_TIMEOUT_S)
             except genai_errors.APIError as exc:
                 last_exc = exc
                 cfg = kwargs.get("config")
@@ -186,12 +187,14 @@ class GeminiClient:
         *,
         system: str | None = None,
         temperature: float = 0.2,
+        timeout: float | None = None,
     ) -> T:
         async def run(model: str) -> T:
             msgs = list(contents)
             config = self._config(model=model, system=system, schema=schema, temperature=temperature)
             for attempt in range(2):
-                resp = await self._call("generate_content", model=model, contents=msgs, config=config)
+                resp = await self._call("generate_content", model=model, contents=msgs, config=config,
+                                        timeout=timeout)
                 text = (getattr(resp, "text", None) or "").strip()
                 try:
                     return schema.model_validate_json(_strip_fences(text))

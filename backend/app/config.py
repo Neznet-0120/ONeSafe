@@ -48,6 +48,8 @@ class Settings:
     EMBED_MODEL: str = field(default_factory=lambda: _env("EMBED_MODEL", "gemini-embedding-001"))
     EMBED_DIM: int = field(default_factory=lambda: int(_env("EMBED_DIM", "768")))
     LLM_TIMEOUT_S: float = field(default_factory=lambda: float(_env("LLM_TIMEOUT_S", "20")))
+    # Screenshots take Gemini noticeably longer (reading + analysis in one call).
+    LLM_IMAGE_TIMEOUT_S: float = field(default_factory=lambda: float(_env("LLM_IMAGE_TIMEOUT_S", "40")))
     # Empty = model default. 0 disables "thinking" on Gemini 2.5 Flash (much faster answers).
     LLM_THINKING_BUDGET: int | None = field(
         default_factory=lambda: int(_env("LLM_THINKING_BUDGET")) if _env("LLM_THINKING_BUDGET") else None
@@ -59,7 +61,7 @@ class Settings:
     ADMIN_TOKEN_TTL_H: int = field(default_factory=lambda: int(_env("ADMIN_TOKEN_TTL_H", "12")))
     HASH_SALT: str = field(default_factory=lambda: _env("HASH_SALT", "dev-salt-change-me"))
 
-    SIMILARITY_THRESHOLD: float = field(default_factory=lambda: float(_env("SIMILARITY_THRESHOLD", "0.85")))
+    SIMILARITY_THRESHOLD: float = field(default_factory=lambda: float(_env("SIMILARITY_THRESHOLD", "0.92")))
     LEXICAL_THRESHOLD: float = field(default_factory=lambda: float(_env("LEXICAL_THRESHOLD", "0.55")))
 
     FRONTEND_DIR: Path = field(default_factory=lambda: _path(_env("FRONTEND_DIR", "../frontend")))

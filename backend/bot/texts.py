@@ -52,6 +52,16 @@ T: dict[str, dict[str, str]] = {
         "ru": "Это не похоже на номер, карту или @имя. Напишите ещё раз или пришлите объявление.",
         "en": "This does not look like a number, card or @name. Try again or send the job offer.",
     },
+    "checking": {
+        "tg": "⏳ Санҷида истодаам… (10–20 сония)",
+        "ru": "⏳ Проверяю… (10–20 секунд)",
+        "en": "⏳ Checking… (10–20 seconds)",
+    },
+    "photo_unreadable": {
+        "tg": "📷 Аксро ҳоло хонда натавонистам.\nЯк дақиқа пас боз фиристед ё матни эълонро нусха карда фиристед.",
+        "ru": "📷 Сейчас не получилось прочитать фото.\nПришлите его ещё раз через минуту или скопируйте текст объявления.",
+        "en": "📷 I could not read the photo right now.\nSend it again in a minute, or copy the text of the offer.",
+    },
     # ---- result
     "head_high": {
         "tg": "🔴 <b>ХАТАРИ БАЛАНД</b>\nПул ва ҳуҷҷат нафиристед!",

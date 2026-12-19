@@ -37,6 +37,14 @@ from app.services.matcher import lookup_identifiers, report_index
 log = logging.getLogger("onesafe.analyzer")
 
 MIN_TEXT = 30
+READABLE_AD = 100
+# Gemini sometimes slips Persian-script words into Tajik (e.g. "دقت"). Our users read Cyrillic only.
+ARABIC_SCRIPT = re.compile(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]")
+
+
+def _readable(s: str | None) -> str | None:
+    """None if the model text contains Arabic-script characters (then a template is used instead)."""
+    return None if s and ARABIC_SCRIPT.search(s) else s   # characters of offer text (typed or read from a screenshot) that are enough to judge
 RISK_ORDER = {"unknown": 0, "low": 1, "medium": 2, "high": 3}
 CACHE_TTL_S = settings.LLM_CACHE_TTL_MIN * 60
 # Rule flags precise enough to add to a Gemini answer when the model missed them.
@@ -119,7 +127,8 @@ async def llm_analyze(text: str, lang: str, chunks: list[Chunk], image: bytes | 
     contents: list = [build_prompt(text, lang, chunks)]
     if image:
         contents.append(llm.image_part(image, image_mime or "image/jpeg"))
-    result = await llm.generate_json(contents, Analysis)
+    result = await llm.generate_json(contents, Analysis,
+                                     timeout=settings.LLM_IMAGE_TIMEOUT_S if image else None)
     _cache_put(key, result)
     return result
 
@@ -179,8 +188,14 @@ def apply_rules(a: Analysis, *, lang: str, text: str, has_image: bool, chunks: l
             ref = legal_index.validate_ref(f.legal_ref, allowed, lang)
         if ref is None:
             ref = _law_ref(f.code, lang)  # verified law article for no_license / bypass / paid_info
-        flags.append(f.model_copy(update={"quote": quote[:160] if quote else None, "legal_ref": ref}))
-    a = a.model_copy(update={"red_flags": flags})
+        update = {"quote": quote[:160] if quote else None, "legal_ref": ref}
+        if not (_readable(f.title) and _readable(f.explanation)):   # quotes may be in any script, texts not
+            update["title"], update["explanation"] = texts.flag_text(f.code, lang)
+        flags.append(f.model_copy(update=update))
+    a = a.model_copy(update={"red_flags": flags,
+                             "summary": _readable(a.summary) or "",
+                             "suggested_reply": _readable(a.suggested_reply) or "",
+                             "questions": [q for q in a.questions if _readable(q)]})
 
     risk = a.risk_level
     summary = a.summary.strip() or texts.SUMMARIES[risk][lang]
@@ -188,6 +203,9 @@ def apply_rules(a: Analysis, *, lang: str, text: str, has_image: bool, chunks: l
     # Too little text and no screenshot → unknown.
     if not has_image and len(text.strip()) < MIN_TEXT:
         risk, summary = "unknown", texts.SUMMARIES["unknown"][lang]
+    # A readable job ad without red flags is "low", not "unknown" (the model sometimes hedges).
+    elif risk == "unknown" and not flags and not used_fallback and len(text.strip()) >= READABLE_AD:
+        risk, summary = "low", texts.SUMMARIES["low"][lang]
 
     # Internal consistency.
     codes = {f.code for f in flags}

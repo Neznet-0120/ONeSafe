@@ -1,10 +1,13 @@
 """Contract and behaviour tests (LLM disabled → rule-based path, plus a mocked LLM path)."""
 
+import asyncio
 import io
+import json
 import re
 
 
 from app.schemas import Analysis, RedFlag
+from app.services import texts
 
 SCAM = ("Работа в Москве, 150 000 руб., оплата 3000 сомони за оформление на карту 8600 1234 5678 1234. "
         "Срочно, мест мало! Пишите в ватсап +992 90 777 66 55")
@@ -196,7 +199,7 @@ def test_similar_report_offline(client):
     client.post("/api/reports", json={"scheme_type": "prepayment", "channel": "telegram", "ad_text": text})
     d = client.post("/api/check", data={"text": text.replace("2200", "2500"), "lang": "ru"}).json()
     assert d["matches"]["similar_reports"], d["matches"]
-    assert d["matches"]["similar_reports"][0]["similarity"] >= 0.85
+    assert d["matches"]["similar_reports"][0]["similarity"] >= 0.92
     assert d["risk_level"] == "high"
 
 
@@ -371,3 +374,55 @@ def test_prompt_examples_use_real_legal_labels(client):
         assert f'"legal_ref":"{label}"' in p
         assert f"[{label}]" in p or label in legal_index.format_for_prompt(legal_index.core_chunks("ru"), "ru")
     assert "{ref_" not in p
+
+
+def test_readable_ad_is_low_not_unknown(client, monkeypatch):
+    from app.services import analyzer
+
+    async def hedging_llm(text, lang, chunks, image, mime):
+        return Analysis(risk_level="unknown", summary="Нужно больше данных.", red_flags=[],
+                        questions=["a", "b", "c"], suggested_reply="r")
+
+    monkeypatch.setattr(analyzer, "llm_analyze", hedging_llm)
+    ad = ("Оператор ЧПУ, Душанбе. Мебельная фабрика РОМСАР. Стаж от 1 года, полный день, зарплата договорная. "
+          "Требуется знание раскроя ЛДСП и МДФ.")
+    d = client.post("/api/check", data={"text": ad, "lang": "ru"}).json()
+    assert d["risk_level"] == "low"
+    d = client.post("/api/check", data={"text": "Работа есть, пиши в личку быстрее", "lang": "ru"}).json()
+    assert d["risk_level"] in ("unknown", "low", "medium")      # short text: rule not applied blindly
+
+
+def test_image_check_gets_longer_timeout(client, monkeypatch):
+    from app.config import settings
+    from app.services import analyzer
+    from app.services.llm import llm
+
+    seen = {}
+
+    async def fake_generate_json(contents, schema, **kw):
+        seen["timeout"] = kw.get("timeout")
+        return Analysis(risk_level="low", summary="ok", red_flags=[], questions=["a", "b", "c"], suggested_reply="r")
+
+    monkeypatch.setattr(llm, "generate_json", fake_generate_json)
+    asyncio.run(analyzer.llm_analyze("t", "ru", [], b"\xff\xd8\xff", "image/jpeg"))
+    assert seen["timeout"] == settings.LLM_IMAGE_TIMEOUT_S
+
+
+def test_persian_script_in_tajik_output_is_replaced(client, monkeypatch):
+    from app.services import analyzer
+
+    async def mixed_llm(text, lang, chunks, image, mime):
+        return Analysis(risk_level="medium", summary="Шартномаро бо دقت омӯзед.",
+                        red_flags=[RedFlag(code="prepayment", title="Пешпардохт", explanation="بسته намешавад",
+                                           quote="3000 сомонӣ")],
+                        questions=["Чаро шартнома بسته намешавад?", "Номи ширкат чист?", "Иҷозатнома ҳаст?",
+                                   "Суроға куҷост?"],
+                        suggested_reply="Салом! Лутфан шартнома فرستید.")
+
+    monkeypatch.setattr(analyzer, "llm_analyze", mixed_llm)
+    d = client.post("/api/check", data={"text": "Кор дар Маскав, пешпардохт 3000 сомонӣ ба корт, тамос дар WhatsApp",
+                                        "lang": "tg"}).json()
+    blob = json.dumps({k: d[k] for k in ("summary", "questions", "suggested_reply", "red_flags")}, ensure_ascii=False)
+    assert not analyzer.ARABIC_SCRIPT.search(blob.replace("3000 сомонӣ", ""))
+    assert d["summary"] and d["suggested_reply"] and 3 <= len(d["questions"]) <= 5
+    assert d["red_flags"][0]["explanation"] == texts.flag_text("prepayment", "tg")[1]

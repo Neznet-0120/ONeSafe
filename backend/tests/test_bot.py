@@ -19,6 +19,7 @@ SCAM = ("Работа в Москве, склад, 150 000 руб. Оформл�
 JPEG = b"\xff\xd8\xff\xe0" + bytes(200)
 OGG = b"OggS" + bytes(200)
 _ids = itertools.count(1)
+CHECKING = {t("checking", lang) for lang in ("tg", "ru", "en")}
 
 
 class FakeTelegram:
@@ -39,8 +40,12 @@ class FakeTelegram:
                   "getUpdates": []}.get(method, True)
         return httpx.Response(200, json={"ok": True, "result": result})
 
-    def sent(self, method="sendMessage"):
-        return [b for m, b in self.calls if m == method]
+    def sent(self, method=None):
+        """Final messages the user sees: sent or edited-in, without the "⏳ checking…" placeholders."""
+        if method:
+            return [b for m, b in self.calls if m == method]
+        return [b for m, b in self.calls if m in ("sendMessage", "editMessageText")
+                and b["text"] not in CHECKING]
 
     def texts(self):
         return [b["text"] for b in self.sent()]
@@ -178,11 +183,49 @@ def test_number_button_flow(client):
     assert fake.texts()[-1].startswith("⚪")
 
 
-def test_photo_is_checked(client):
+def test_photo_without_ai_says_unreadable(client):
+    """No LLM → the rules cannot read a picture: say so, don't ask to "send a photo" again."""
     bot, fake = make_bot(client, files={"big": JPEG})
-    run(bot, msg(user=16, photo=[{"file_id": "big", "file_size": len(JPEG)}], caption="Кор дар Маскав"))
+    run(bot, msg(user=16, photo=[{"file_id": "big", "file_size": len(JPEG)}]))
     assert fake.sent("getFile")
-    assert fake.texts()[-1].startswith(("⚪", "🟢", "🟡", "🔴"))
+    assert fake.sent("sendMessage")[0]["text"] == t("checking", "tg")      # instant feedback
+    assert fake.sent("editMessageText")[0]["text"] == t("photo_unreadable", "tg")
+
+
+def test_photo_with_ai_is_checked(client, monkeypatch):
+    from app.schemas import Analysis
+    from app.services import analyzer
+
+    seen = {}
+
+    async def fake_llm(text, lang, chunks, image, mime):
+        seen["image"] = image
+        return Analysis(risk_level="high", summary="Ин қаллобӣ аст.", red_flags=[], questions=["a", "b", "c"],
+                        suggested_reply="r", extracted_text="Кор дар Маскав. Пешпардохт 3000 сомонӣ ба корт.")
+
+    monkeypatch.setattr(analyzer, "llm_analyze", fake_llm)
+    bot, fake = make_bot(client, files={"p": JPEG})
+    run(bot, msg(user=26, photo=[{"file_id": "p", "file_size": len(JPEG)}]))
+    assert seen["image"] == JPEG
+    final = fake.sent("editMessageText")[0]
+    assert final["text"].startswith("🔴") and buttons(final)
+
+
+def test_text_reply_to_photo_checks_the_photo(client, monkeypatch):
+    from app.schemas import Analysis
+    from app.services import analyzer
+
+    async def fake_llm(text, lang, chunks, image, mime):
+        assert image == JPEG and "ответь" not in text
+        return Analysis(risk_level="medium", summary="Эҳтиёт.", red_flags=[], questions=["a", "b", "c"],
+                        suggested_reply="r", extracted_text="Кор дар Маскав, музд баланд, тамос дар WhatsApp")
+
+    monkeypatch.setattr(analyzer, "llm_analyze", fake_llm)
+    bot, fake = make_bot(client, files={"p": JPEG})
+    photo_msg = {"message_id": 5, "chat": {"id": 27, "type": "private"}, "from": {"id": 27},
+                 "photo": [{"file_id": "p", "file_size": len(JPEG)}]}
+    run(bot, msg(user=27, text="ответь на это фото пожалуйста", reply_to_message=photo_msg))
+    assert fake.texts()[-1].startswith("🟡")
 
 
 def test_voice_without_llm_is_friendly(client):

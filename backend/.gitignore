@@ -7,3 +7,4 @@ __pycache__/
 *.db-wal
 *.db-shm
 eval_result.json
+bot_state.json

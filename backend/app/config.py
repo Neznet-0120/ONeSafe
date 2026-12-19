@@ -6,6 +6,8 @@ working directory, so scripts and uvicorn behave the same wherever they are run.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -74,11 +76,22 @@ class Settings:
     TRUST_PROXY: bool = field(default_factory=lambda: _bool(os.getenv("TRUST_PROXY"), True))
     TZ_OFFSET_HOURS: int = field(default_factory=lambda: int(_env("TZ_OFFSET_HOURS", "5")))  # Asia/Dushanbe
 
+    # Telegram bot (python -m bot). The bot calls this API; BOT_API_KEY lets the API tell bot users
+    # apart (rate limits, complaint counting). Empty = derived from HASH_SALT (both read this .env).
+    TELEGRAM_BOT_TOKEN: str = field(default_factory=lambda: _env("TELEGRAM_BOT_TOKEN"))
+    BOT_BACKEND_URL: str = field(default_factory=lambda: _env("BOT_BACKEND_URL", "http://localhost:8000"))
+    BOT_API_KEY: str = field(default_factory=lambda: _env("BOT_API_KEY"))
+    BOT_STATE_PATH: Path = field(default_factory=lambda: _path(_env("BOT_STATE_PATH", "./bot_state.json")))
+
     MAX_IMAGE_BYTES: int = 5 * 1024 * 1024
     MAX_AUDIO_BYTES: int = 10 * 1024 * 1024
 
     DATA_DIR: Path = BASE_DIR / "data"
     PROMPTS_DIR: Path = BASE_DIR / "app" / "prompts"
+
+    def __post_init__(self) -> None:
+        if not self.BOT_API_KEY:
+            self.BOT_API_KEY = hmac.new(self.HASH_SALT.encode(), b"onesafe-bot-api", hashlib.sha256).hexdigest()
 
     @property
     def llm_enabled(self) -> bool:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hmac
+import re
 import time
 from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
@@ -20,7 +22,21 @@ def norm_lang(value: str | None, default: str = "tg") -> str:
     return v if v in LANGS else default
 
 
+CLIENT_ID_RE = re.compile(r"[A-Za-z0-9_-]{8,64}")
+
+
+def bot_client(request: Request) -> str | None:
+    """Our Telegram bot calls the API from one host; with the shared BOT_API_KEY it names the end user
+    (X-Client-Id, an HMAC of the Telegram user id) so limits and complaints are per person."""
+    key, cid = request.headers.get("x-bot-key"), request.headers.get("x-client-id")
+    if key and cid and hmac.compare_digest(key, settings.BOT_API_KEY) and CLIENT_ID_RE.fullmatch(cid):
+        return cid
+    return None
+
+
 def client_ip(request: Request) -> str:
+    if cid := bot_client(request):
+        return f"bot:{cid}"
     if settings.TRUST_PROXY:  # behind ngrok / Cloudflare Tunnel all requests come from the tunnel
         for header in ("cf-connecting-ip", "x-real-ip"):
             if request.headers.get(header):

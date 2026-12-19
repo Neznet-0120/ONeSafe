@@ -89,11 +89,13 @@ async def create_report(body: ReportCreate, request: Request):
                                       (body.check_id,))).fetchone()
         if not row:
             raise ApiError(404, "not_found", lang=lang)
-        # Cards are never sent to the client, so a report made from a check takes them from the check.
-        if not body.card:
-            for item in json.loads(row["identifiers_json"] or "[]"):
-                if item["kind"] == "card":
-                    idents.append(Identifier("card", "", item["value_hash"], item["display"]))
+        # Identifiers the body did not give are taken from the check (cards are never sent to the
+        # client at all; the Telegram bot sends only check_id).
+        group = {"phone": "phone", "card": "card", "username": "handle", "url": "handle"}
+        given = {group[i.kind] for i in idents}
+        for item in json.loads(row["identifiers_json"] or "[]"):
+            if group.get(item["kind"]) not in given:
+                idents.append(Identifier(item["kind"], "", item["value_hash"], item["display"]))
         if not ad_text:
             ad_text = "\n".join(p for p in (row["input_text"], row["extracted_text"]) if p) or None
 

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="tg" data-title-key="app.title">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#47061b">
+  <script>
+    (function () {
+      var p = null;
+      try { p = localStorage.getItem('onesafe.theme'); } catch (e) {}
+      if (p === 'light' || p === 'dark') document.documentElement.setAttribute('data-theme', p);
+      var dark = p === 'dark' || (p !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      var m = document.querySelector('meta[name="theme-color"]');
+      if (m) m.setAttribute('content', dark ? '#141012' : '#47061b');
+    })();
+  </script>
+  <title>ONeSafe</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="ONeSafe">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="stylesheet" href="css/app.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="common.skip"></a>
+  <div id="offline-banner" class="offline-banner" role="status" aria-live="polite" hidden>
+    <span aria-hidden="true">📡</span> <span data-i18n="offline.banner"></span>
+  </div>
+
+  <header class="app-header">
+    <a href="#/check" class="logo" aria-label="ONeSafe">
+      <img src="icons/icon.svg" alt="" width="32" height="32">
+      <span>ONeSafe</span>
+    </a>
+    <div class="header-actions">
+      <div class="lang-switch" role="group" data-i18n-aria-label="settings.language">
+        <button type="button" data-lang="tg" lang="tg">TJ</button>
+        <button type="button" data-lang="ru" lang="ru">RU</button>
+        <button type="button" data-lang="en" lang="en">EN</button>
+      </div>
+      <button type="button" id="theme-toggle" class="icon-btn" data-i18n-aria-label="theme.toggle" data-i18n-title="theme.toggle">
+        <span aria-hidden="true"></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main" class="app-main" tabindex="-1">
+    <div class="state state-loading boot"><span class="spinner" aria-hidden="true"></span></div>
+  </main>
+
+  <nav class="bottom-nav" id="bottom-nav" data-i18n-aria-label="nav.label">
+    <a href="#/check" data-tab="check" data-icon="check"><span data-i18n="nav.check"></span></a>
+    <a href="#/sim" data-tab="sim" data-icon="sim"><span data-i18n="nav.sim"></span></a>
+    <a href="#/report" data-tab="report" data-icon="report"><span data-i18n="nav.report"></span></a>
+    <a href="#/more" data-tab="more" data-icon="more" class="nav-more"><span data-i18n="nav.more"></span></a>
+    <!-- на десктопе пункты «Ещё» показываются прямо в боковой панели -->
+    <a href="#/before" data-path="/before" data-icon="globe" class="nav-extra"><span data-i18n="more.before"></span></a>
+    <a href="#/pay" data-path="/pay" data-icon="card" class="nav-extra"><span data-i18n="more.pay"></span></a>
+    <a href="#/help" data-path="/help" data-icon="help" class="nav-extra"><span data-i18n="more.help"></span></a>
+    <a href="#/settings" data-path="/settings" data-icon="settings" class="nav-extra"><span data-i18n="more.settings"></span></a>
+    <a href="#/privacy" data-path="/privacy" data-icon="lock" class="nav-extra"><span data-i18n="more.privacy"></span></a>
+  </nav>
+</body>
+</html>

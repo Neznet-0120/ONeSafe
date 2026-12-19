@@ -68,6 +68,11 @@ MESSAGES: dict[str, dict[str, str]] = {
         "tg": "Рақами телефон, корт, @username ё пайвандро ворид кунед",
         "en": "Enter a phone number, card number, @username or link",
     },
+    "empty_pay_check": {
+        "ru": "Введите номер карты или телефона или ответьте хотя бы на один вопрос",
+        "tg": "Рақами корт ё телефонро ворид кунед ё ақаллан ба як савол ҷавоб диҳед",
+        "en": "Enter a card or phone number, or answer at least one question",
+    },
     "ai_unavailable": {
         "ru": "Сервис временно недоступен. Попробуйте вставить текст",
         "tg": "Хизмат муваққатан дастрас нест. Матнро гузоред",

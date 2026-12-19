@@ -78,6 +78,22 @@ class Settings:
     # Max complaints accepted from one IP per 24 h.
     REPORTS_PER_IP_DAY: int = field(default_factory=lambda: int(_env("REPORTS_PER_IP_DAY", "5")))
 
+    # Pre-payment check: how many OTHER people looked up one number within LOOKUPS_WINDOW_DAYS before we warn
+    # ("one card is being sent to many people"). Lookups are kept only as HMAC and deleted after LOOKUPS_KEEP_DAYS.
+    LOOKUPS_ALERT: int = field(default_factory=lambda: int(_env("LOOKUPS_ALERT", "5")))
+    LOOKUPS_WINDOW_DAYS: int = field(default_factory=lambda: int(_env("LOOKUPS_WINDOW_DAYS", "7")))
+    LOOKUPS_KEEP_DAYS: int = field(default_factory=lambda: int(_env("LOOKUPS_KEEP_DAYS", "30")))
+    # Licensed recruitment agencies (official list; empty until loaded with scripts/load_agencies.py).
+    AGENCIES_PATH: Path = field(default_factory=lambda: _path(_env("AGENCIES_PATH", "./data/agencies.json")))
+    # Partner API for banks / authorities: "name:key,name2:key2". Empty = partner API off.
+    PARTNER_KEYS: dict[str, str] = field(
+        default_factory=lambda: {
+            k.strip(): name.strip()
+            for name, _, k in (p.partition(":") for p in _env("PARTNER_KEYS").split(","))
+            if name.strip() and len(k.strip()) >= 16
+        }
+    )
+
     RATE_LIMIT_PER_MIN: int = field(default_factory=lambda: int(_env("RATE_LIMIT_PER_MIN", "20")))
     TRUST_PROXY: bool = field(default_factory=lambda: _bool(os.getenv("TRUST_PROXY"), True))
     TZ_OFFSET_HOURS: int = field(default_factory=lambda: int(_env("TZ_OFFSET_HOURS", "5")))  # Asia/Dushanbe

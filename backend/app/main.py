@@ -15,8 +15,9 @@ from fastapi.staticfiles import StaticFiles
 from app.config import settings
 from app.db import blob_to_vec, close_db, get_db, init_db, transaction, vec_to_blob
 from app.errors import error_response, install_error_handlers, msg, request_lang
-from app.routers import admin, check, countries, reports, sim
+from app.routers import admin, check, countries, pay, reports, sim
 from app.schemas import Health
+from app.services import agencies
 from app.services.legal import legal_index
 from app.services.llm import LLMError, llm
 from app.services.matcher import report_index
@@ -52,6 +53,7 @@ async def backfill_embeddings() -> None:
             )
     await report_index.load()
     await legal_index.load()
+    agencies.reload()
 
 
 @asynccontextmanager
@@ -142,6 +144,7 @@ async def health():
 
 app.include_router(check.router)
 app.include_router(reports.router)
+app.include_router(pay.router)
 app.include_router(sim.router)
 app.include_router(countries.router)
 app.include_router(admin.router)

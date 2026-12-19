@@ -1,0 +1,11 @@
+{
+  "_comment": "Card payment systems by the first digits (IIN). Only public, well-established ranges. Korti Milli (Tajikistan) is not listed: its range is not published - add it here once a bank confirms it, e.g. {\"id\": \"korti_milli\", \"name\": \"Корти Милли\", \"country\": \"TJ\", \"ranges\": [[\"NNNN\", \"NNNN\"]]}. Systems with a country are national (issued only there); international ones have country null.",
+  "systems": [
+    {"id": "mir", "name": "Мир", "country": "RU", "ranges": [["2200", "2204"]]},
+    {"id": "uzcard", "name": "Uzcard", "country": "UZ", "ranges": [["8600", "8600"]]},
+    {"id": "humo", "name": "Humo", "country": "UZ", "ranges": [["9860", "9860"]]},
+    {"id": "visa", "name": "Visa", "country": null, "ranges": [["4", "4"]]},
+    {"id": "mastercard", "name": "Mastercard", "country": null, "ranges": [["51", "55"], ["2221", "2720"]]},
+    {"id": "unionpay", "name": "UnionPay", "country": null, "ranges": [["62", "62"]]}
+  ]
+}

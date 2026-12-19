@@ -203,7 +203,48 @@ def test_number_button_flow(client):
     run(bot, msg(user=15, text="салом"))
     assert fake.texts()[-1] == t("not_identifier", "tg")
     run(bot, msg(user=15, text="@clean_name_123"))
-    assert fake.texts()[-1].startswith("⚪")
+    info, question = fake.texts()[-2:]
+    assert info.startswith("⚪") and "не значит" not in info  # tg by default
+    assert question == t("pay_question", "tg") and buttons(fake.sent()[-1]) == ["pq:y", "pq:n"]
+
+
+def test_new_number_is_never_called_safe_and_the_question_decides(client):
+    bot, fake = make_bot(client)
+    run(bot, msg(user=16, text="/start", lang_code="ru"))
+    run(bot, cb("l:ru", user=16))
+    run(bot, msg(user=16, text="+992 93 800 00 01"))
+    info, question = fake.texts()[-2:]
+    assert info.startswith("⚪") and "не значит" in info and "безопасно" in info
+    assert question == t("pay_question", "ru")
+
+    run(bot, cb("pq:y", user=16))
+    assert fake.sent("editMessageReplyMarkup")  # buttons removed: one answer
+    verdict = fake.texts()[-1]
+    assert verdict.startswith("🔴") and "личную карту" in verdict
+
+    run(bot, msg(user=16, text="+992 93 800 00 02"))
+    run(bot, cb("pq:n", user=16))
+    verdict, tip = fake.texts()[-2:]
+    assert not verdict.startswith("🔴") and tip == t("pay_ad_tip", "ru")
+
+
+def test_pay_question_after_restart_asks_for_the_number_again(client):
+    bot, fake = make_bot(client)
+    run(bot, cb("pq:y", user=17))
+    assert fake.texts()[-1] == t("pay_expired", "tg")
+
+
+def test_reported_number_gets_no_question(client):
+    phone = "+992 93 800 00 03"
+    for n in range(3):
+        client.post(
+            "/api/reports",
+            json={"scheme_type": "prepayment", "channel": "sms", "phone": phone},
+            headers={"X-Device-Id": f"dev-botq-{n:04d}"},
+        )
+    bot, fake = make_bot(client)
+    run(bot, msg(user=18, text=phone))
+    assert fake.texts()[-1].startswith("🔴") and not fake.sent()[-1].get("reply_markup")
 
 
 def test_photo_without_ai_says_unreadable(client):

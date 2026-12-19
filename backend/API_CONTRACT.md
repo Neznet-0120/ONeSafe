@@ -42,6 +42,42 @@
 
 По контракту: `kind`, `display`, `reports_count`, `last_report_at`, `schemes`. Дополнительно: `risk_level` (`high` — жалобы от 3+ разных людей, `medium` — от 1–2, `unknown` — жалоб нет; `reports_count` — число разных жалобщиков) и `advice` — готовый текст-напоминание про личную карту на языке запроса. Принимает: телефон (9 цифр = таджикский номер), карту (16 цифр, пробелы/дефисы можно), `@username`, ссылку (`t.me/x` = `@x`). Иначе `400`.
 
+Дополнительно (необязательные поля, старые клиенты их игнорируют): `linked` — другие реквизиты из тех же жалоб (до 3, с числом жалобщиков), `lookups_recent` — сколько **других** людей проверяли этот номер за `LOOKUPS_WINDOW_DAYS` дней, `card` — `{valid, system, system_name, country}` (контрольная сумма и платёжная система по первым цифрам; сам номер не возвращается), `signals` — признаки в формате `PaySignal` (см. ниже). Каждый вызов запоминает хэш номера и хэш проверяющего (удаляется через `LOOKUPS_KEEP_DAYS`).
+
+## Проверка перед оплатой: `POST /api/pay-check`
+
+Номер — только один из сигналов: мошенник меняет карту за минуту, поэтому «жалоб нет» = `unknown`, никогда не `low`.
+
+Запрос (всё необязательно, но хотя бы одно поле нужно, иначе `400`):
+```json
+{"value": "2200 0000 0000 0004", "pay_to": "personal_card", "purpose": "job_place",
+ "contract": "no", "license": "unknown", "country": "KR", "agency": "Кор Сервис", "lang": "ru"}
+```
+`pay_to`: `personal_card | company_account | cash | unknown`; `purpose`: `job_place | visa | ticket | medical | documents | other | unknown`; `contract`, `license`: `yes | no | unknown`.
+
+Ответ: `risk_level`, `summary`, `signals` (сначала самые серьёзные), `steps` (что делать), `identifier` (как в 4.5 или `null`), `agency` (`{query, status, matches, source, updated}` или `null`).
+`PaySignal` = `{code, level, title, explanation, legal_ref}`; `level`: `high` и `medium` поднимают вердикт, `info` только поясняет.
+
+| Признак | Уровень |
+|---|---|
+| `reported` (3+ жалобщика) / `reported_weak` (1–2) | high / medium |
+| `linked_scam` — был в жалобе вместе с реквизитом, на который 3+ жалоб («сменил карту») / `linked` | high / medium |
+| `many_lookups` — `LOOKUPS_ALERT`+ других людей проверяли номер («одну карту рассылают многим») | medium |
+| `card_foreign` — карта национальной системы другой страны (Мир → RU), а работа в третьей | medium |
+| `card_invalid`, `card_national`, `card_international` | info |
+| `personal_payment`, `cash_payment`, `job_fee`, `no_contract` | high |
+| `visa_fee`, `no_license`, `agency_not_found` | medium |
+| `agency_expired` | high |
+| `agency_licensed`, `agency_registry_unavailable`, `official_channel` | info |
+
+Вердикт: есть `high` → `high`; есть `medium` → `medium`; оплата на счёт компании + договор + лицензия (и агентство не «не найдено») → `low`; иначе `unknown`.
+
+`GET /api/agencies/check?q=` → `{query, status: licensed | expired | not_found | registry_unavailable, matches, source, updated}`. Пока официальный список не загружен (`scripts/load_agencies.py`), статус всегда `registry_unavailable` — мы не называем агентство нелицензированным без списка.
+
+## Для банков и госорганов: `GET /api/partner/identifier?value=`
+
+Заголовок `X-Partner-Key` (ключи в `PARTNER_KEYS=name:key,...`; пусто — API выключен, всегда `401`). Ответ как в 4.5. Проверки партнёров не считаются в `lookups_recent`. Лимит 600 запросов в минуту на партнёра. Подробнее — `docs/PARTNERS.md`.
+
 ## 4.6 Тренажёр
 
 - `GET /api/sim/scenarios` — массив по контракту + `description`, `recruiter_name`. Сценарии: `ru_prepayment`, `kr_fake_visa`, `ru_patent`, `ae_no_contract`, `tr_refund`, `de_fake_agency`.

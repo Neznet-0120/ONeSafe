@@ -16,6 +16,8 @@ os.environ.update(
         "RATE_LIMIT_PER_MIN": "20",
         "REPORTS_PER_IP_DAY": "1000",  # all tests share one client IP; the cap has its own test
         "COMPLAINTS_HIGH": "3",
+        "PARTNER_KEYS": "testbank:partner-key-0123456789",
+        "LOOKUPS_ALERT": "3",
     }
 )
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))

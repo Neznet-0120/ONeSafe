@@ -8,6 +8,11 @@
 - Demo number: +992 90 123 45 67 (ends in 4567, the frontend's mock) is in exactly
   DEMO_PHONE_REPORTS WhatsApp ads, each from a different reporter, so the
   "check before paying" demo shows 3 complaints / high risk.
+- Demo "scammer changed the card": one more report names DEMO_LINK_TARGET (a seed card already in 2 ads → now 3)
+  together with DEMO_LINKED_CARD, so checking DEMO_LINKED_CARD shows "linked to a known scammer" → high.
+- Demo "one card sent to many people": DEMO_LOOKUPS seeded lookups of DEMO_LOOKUP_CARD in the last 3 days →
+  "checked by 6 people" → medium, with zero complaints. Re-run within a week of the demo (window is 7 days).
+  Both demo cards are the public test numbers of Mastercard / Visa, never real cards.
 Idempotent: re-running replaces only previously seeded rows.
 
 Usage:  python scripts/seed.py [--no-embed] [--no-demo-checks]
@@ -36,6 +41,14 @@ from app.services.matcher import identifier_info
 
 DEMO_PHONE = "+992901234567"
 DEMO_PHONE_REPORTS = 3
+DEMO_LINK_TARGET = "8600123456781234"  # seed card from data/seed_ads.json (2 scam ads)
+DEMO_LINKED_CARD = "5555555555554444"  # public Mastercard test number
+DEMO_LOOKUP_CARD = "4111111111111111"  # public Visa test number
+DEMO_LOOKUPS = 6
+DEMO_LINK_TEXT = (
+    "Братья, старая карта заблокирована. Оплату за визу и место теперь переводите на новую карту "
+    "5555 5555 5555 4444. Старая карта 8600 1234 5678 1234 больше не работает. Мест мало, пишите срочно."
+)
 
 
 def ts(days_ago: float, rnd: random.Random) -> str:
@@ -56,6 +69,7 @@ async def main(embed: bool, demo_checks: bool) -> None:
         await db.execute(f"DELETE FROM identifiers WHERE report_id IN ({','.join('?' * len(old))})", old)
         await db.execute("DELETE FROM reports WHERE seeded = 1")
     await db.execute("DELETE FROM checks WHERE source = 'seed'")
+    await db.execute("DELETE FROM identifier_lookups WHERE seeded = 1")
     await db.commit()
 
     vectors = [None] * len(scams)
@@ -107,6 +121,35 @@ async def main(embed: bool, demo_checks: bool) -> None:
     count, _, _ = await identifier_info(make_phone(DEMO_PHONE))
     mark = "OK" if count == DEMO_PHONE_REPORTS else f"WARNING: expected {DEMO_PHONE_REPORTS}"
     print(f"Demo number {make_phone(DEMO_PHONE).display}: {count} complaints from distinct reporters ({mark}).")
+
+    # "Scammer changed the card": a complaint naming the old card and the new one.
+    cur = await db.execute(
+        """INSERT INTO reports (created_at, check_id, scheme_type, country, channel, ad_text, lang,
+                                seeded, reporter_hash)
+           VALUES (?, NULL, 'prepayment', 'RU', 'telegram', ?, 'ru', 1, ?)""",
+        (ts(1, rnd), mask_cards(DEMO_LINK_TEXT), keyed_hash("reporter", "seed:link")),
+    )
+    linked = [make_card(DEMO_LINK_TARGET), make_card(DEMO_LINKED_CARD)]
+    await db.executemany(
+        "INSERT INTO identifiers (report_id, kind, value_hash, display) VALUES (?,?,?,?)",
+        [(cur.lastrowid, i.kind, i.value_hash, i.display) for i in linked],
+    )
+    # "One card sent to many people": distinct people checked it, nobody reported it yet.
+    lookup = make_card(DEMO_LOOKUP_CARD)
+    await db.executemany(
+        "INSERT INTO identifier_lookups (created_at, value_hash, reporter_hash, seeded) VALUES (?, ?, ?, 1)",
+        [
+            (ts(rnd.uniform(0.1, 2.5), rnd), lookup.value_hash, keyed_hash("reporter", f"seed-lookup:{k}"))
+            for k in range(DEMO_LOOKUPS)
+        ],
+    )
+    await db.commit()
+    target, _, _ = await identifier_info(make_card(DEMO_LINK_TARGET))
+    print(
+        f"Demo changed card {linked[1].display}: linked to {linked[0].display} with {target} complaints "
+        f"({'OK' if target >= settings.COMPLAINTS_HIGH else 'WARNING: expected >= ' + str(settings.COMPLAINTS_HIGH)})."
+    )
+    print(f"Demo card {lookup.display}: {DEMO_LOOKUPS} recent lookups, 0 complaints.")
 
     if demo_checks:
         for ad in ads:

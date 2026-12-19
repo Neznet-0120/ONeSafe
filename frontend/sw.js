@@ -2,7 +2,7 @@
 // Запросы к /api/ и /share-target НЕ кэшируются и НЕ перехватываются.
 // При изменении файлов меняйте версию кэша: onesafe-v7 → onesafe-v8.
 
-const CACHE = 'onesafe-v8';
+const CACHE = 'onesafe-v9';
 
 const STATIC = [
   './',

@@ -162,6 +162,12 @@ export async function checkIdentifier(value, { signal } = {}) {
   return request('GET', `/api/identifier?value=${encodeURIComponent(value)}`, { signal });
 }
 
+/* ---------- POST /api/pay-check: ситуация + номер → вердикт ---------- */
+export async function payCheck(body, { signal } = {}) {
+  if (CONFIG.USE_MOCK) return callMock('payCheck', [body], signal);
+  return request('POST', '/api/pay-check', { json: body, signal });
+}
+
 /* ---------- 4.6 Тренажёр ---------- */
 export async function getSimScenarios(lang, { signal } = {}) {
   if (CONFIG.USE_MOCK) return callMock('getSimScenarios', [lang], signal);

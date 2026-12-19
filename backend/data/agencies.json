@@ -1,0 +1,6 @@
+{
+  "_comment": "Licensed private employment agencies (job placement abroad). Load the OFFICIAL list with scripts/load_agencies.py; never add entries by hand from ads. While 'agencies' is empty the app says the registry is not connected yet (it never says 'not licensed').",
+  "source": null,
+  "updated": null,
+  "agencies": []
+}

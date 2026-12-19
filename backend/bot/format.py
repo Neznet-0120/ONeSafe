@@ -95,11 +95,52 @@ def questions_message(res: dict, lang: str) -> list[str]:
     return out
 
 
+SIGNAL_ICON = {"high": "🔴", "medium": "🟡", "info": "ℹ️"}
+RISK_ICON = {"high": "🔴", "medium": "🟡", "low": "🟢", "unknown": "⚪"}
+
+
+def signal_lines(signals: list[dict], *, skip: tuple[str, ...] = (), limit: int = 3) -> list[str]:
+    out = []
+    for s in signals:
+        if s["code"] in skip:
+            continue
+        line = f"{SIGNAL_ICON.get(s['level'], '•')} <b>{escape(s['title'])}</b>\n{escape(short(s['explanation'], 260))}"
+        if s.get("legal_ref"):
+            line += f"\n<i>{escape(s['legal_ref'])}</i>"
+        out.append(line)
+        if len(out) == limit:
+            break
+    return out
+
+
 def identifier_message(info: dict, lang: str) -> str:
+    """Complaint count first, then what else we know (links, lookups, card). Never "safe" for zero reports."""
+    count = info.get("reports_count", 0)
     risk = info.get("risk_level") or "unknown"
-    key = {"high": "id_high", "medium": "id_medium"}.get(risk, "id_unknown")
-    head = t(key, lang, display=escape(info["display"]), n=info.get("reports_count", 0))
-    return f"{head}\n\n{escape(info.get('advice') or '')}".strip()
+    key = ("id_high" if risk == "high" else "id_medium") if count else "id_unknown"
+    head = t(key, lang, display=escape(info["display"]), n=count)
+    if not count and risk in ("high", "medium"):  # e.g. many people checked it: not "no reports" grey
+        head = head.replace("⚪", RISK_ICON[risk], 1)
+    parts = [head, *signal_lines(info.get("signals") or [], skip=("reported", "reported_weak"))]
+    if count:
+        parts.append(escape(info.get("advice") or ""))
+    return "\n\n".join(p for p in parts if p)
+
+
+def pay_question_keyboard(lang: str) -> dict:
+    return inline([[(t("pay_yes", lang), "pq:y")], [(t("pay_no", lang), "pq:n")]])
+
+
+def pay_result_message(res: dict, lang: str) -> str:
+    risk = res.get("risk_level") or "unknown"
+    parts = [f"{RISK_ICON.get(risk, '⚪')} <b>{escape(res.get('summary') or '')}</b>"]
+    parts += signal_lines(
+        res.get("signals") or [], skip=("reported", "reported_weak", "card_national", "card_international")
+    )
+    steps = res.get("steps") or []
+    if steps:
+        parts.append("\n".join(f"{n}. {escape(s)}" for n, s in enumerate(steps[:3], start=1)))
+    return "\n\n".join(parts)
 
 
 def country_help_message(c: dict, lang: str) -> str:

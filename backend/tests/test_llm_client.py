@@ -26,7 +26,8 @@ class FakeModels:
         return SimpleNamespace(text=item)
 
 
-def make_client(monkeypatch, primary, backup=None):
+def make_client(monkeypatch, primary, backup=None, models=("m1",)):
+    monkeypatch.setattr(settings, "LLM_MODELS", list(models))
     monkeypatch.setattr(settings, "GEMINI_API_KEY", "k1")
     monkeypatch.setattr(settings, "GEMINI_API_KEY_BACKUP", "k2" if backup is not None else "")
     monkeypatch.setattr(settings, "LLM_DISABLED", False)
@@ -92,3 +93,25 @@ def test_503_retried_once(monkeypatch):
     with pytest.raises(LLMError):
         asyncio.run(c.generate_json(["p"], Analysis))
     assert c.available          # overload is not an outage: no circuit-breaker trip
+
+
+def test_model_chain_falls_through_on_overload(monkeypatch):
+    busy = genai_errors.ServerError(503, {"error": {"message": "high demand"}})
+    c, fakes = make_client(monkeypatch, [busy, busy, GOOD], models=("lite", "flash"))
+    assert asyncio.run(c.generate_json(["p"], Analysis)).risk_level == "high"
+    assert [k["model"] for k in fakes["k1"].calls] == ["lite", "lite", "flash"]
+
+
+def test_model_chain_stops_on_network_error(monkeypatch):
+    c, fakes = make_client(monkeypatch, [ConnectionError("offline"), GOOD], models=("lite", "flash"))
+    with pytest.raises(LLMError):
+        asyncio.run(c.generate_json(["p"], Analysis))
+    assert len(fakes["k1"].calls) == 1   # offline: don't waste time on the next model
+
+
+def test_thinking_drop_is_per_model(monkeypatch):
+    bad = genai_errors.ClientError(400, {"error": {"message": "Request contains an invalid argument."}})
+    c, fakes = make_client(monkeypatch, [bad, GOOD], models=("lite", "flash"))
+    asyncio.run(c.generate_json(["p"], Analysis))
+    assert c._no_thinking == {"lite"}
+    assert c._config(model="flash", system=None, schema=None, temperature=0).thinking_config is not None

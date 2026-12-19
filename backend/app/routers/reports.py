@@ -6,16 +6,18 @@ import asyncio
 import json
 import logging
 import re
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query, Request
 
+from app.config import settings
 from app.db import get_db, utcnow, vec_to_blob
-from app.deps import norm_lang, rate_limit
+from app.deps import client_ip, norm_lang, rate_limit
 from app.errors import ApiError
 from app.schemas import IdentifierInfo, IdentifierMatch, ReportCreate, ReportCreated
 from app.services import texts
 from app.services.extractor import mask_cards
-from app.services.hashing import Identifier, classify, make_card, make_phone, make_username_or_url
+from app.services.hashing import Identifier, classify, keyed_hash, make_card, make_phone, make_username_or_url
 from app.services.llm import llm
 from app.services.matcher import identifier_info, lookup_identifiers, report_index
 
@@ -23,6 +25,25 @@ log = logging.getLogger("onesafe.reports")
 router = APIRouter(tags=["reports"])
 
 _background: set[asyncio.Task] = set()
+DEVICE_ID_RE = re.compile(r"[A-Za-z0-9_-]{8,64}")
+
+
+def reporter_hashes(request: Request) -> tuple[str, str]:
+    """(reporter_hash, ip_hash). Reporter = optional X-Device-Id (random id the app keeps in localStorage),
+    else the IP. Both are stored only as HMAC."""
+    ip = client_ip(request)
+    device = (request.headers.get("x-device-id") or "").strip()
+    reporter = f"dev:{device}" if DEVICE_ID_RE.fullmatch(device) else f"ip:{ip}"
+    return keyed_hash("reporter", reporter), keyed_hash("ip", ip)
+
+
+def identifier_level(count: int) -> tuple[str, str]:
+    """(risk_level, advice key) by the number of distinct reporters."""
+    if count >= settings.COMPLAINTS_HIGH:
+        return "high", "reported"
+    if count > 0:
+        return "medium", "unconfirmed"
+    return "unknown", "clean"
 
 
 async def _embed_report_later(report_id: int, text: str) -> None:
@@ -39,6 +60,14 @@ async def _embed_report_later(report_id: int, text: str) -> None:
 async def create_report(body: ReportCreate, request: Request):
     lang = body.lang or norm_lang(request.query_params.get("lang") or request.cookies.get("lang"), default="ru")
     db = get_db()
+
+    # Daily cap per IP: one person cannot flood the base (or push a number to "high") alone.
+    reporter_hash, ip_hash = reporter_hashes(request)
+    since = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    row = await (await db.execute("SELECT COUNT(*) AS n FROM reports WHERE ip_hash = ? AND created_at >= ?",
+                                  (ip_hash, since))).fetchone()
+    if row["n"] >= settings.REPORTS_PER_IP_DAY:
+        raise ApiError(429, "rate_limited", lang=lang)
 
     country = None
     if body.country:
@@ -76,8 +105,9 @@ async def create_report(body: ReportCreate, request: Request):
 
     created_at = utcnow()
     cur = await db.execute(
-        "INSERT INTO reports (created_at, check_id, scheme_type, country, channel, ad_text, lang) VALUES (?,?,?,?,?,?,?)",
-        (created_at, body.check_id, body.scheme_type, country, body.channel, ad_text, lang))
+        """INSERT INTO reports (created_at, check_id, scheme_type, country, channel, ad_text, lang, reporter_hash, ip_hash)
+           VALUES (?,?,?,?,?,?,?,?,?)""",
+        (created_at, body.check_id, body.scheme_type, country, body.channel, ad_text, lang, reporter_hash, ip_hash))
     report_id = cur.lastrowid
     await db.executemany(
         "INSERT INTO identifiers (report_id, kind, value_hash, display) VALUES (?,?,?,?)",
@@ -104,10 +134,10 @@ async def check_identifier(request: Request, value: str = Query(..., min_length=
     if ident is None:
         raise ApiError(400, "bad_request", lang=lang, message_key="invalid_identifier")
     count, last, schemes = await identifier_info(ident)
+    risk, advice = identifier_level(count)
     return IdentifierInfo(
         kind=ident.kind, display=ident.display, reports_count=count, last_report_at=last,
-        schemes=[s for s in schemes if s], risk_level="high" if count else "unknown",
-        advice=texts.IDENTIFIER_ADVICE["reported" if count else "clean"][lang],
+        schemes=[s for s in schemes if s], risk_level=risk, advice=texts.IDENTIFIER_ADVICE[advice][lang],
     )
 
 

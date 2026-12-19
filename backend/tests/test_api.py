@@ -114,6 +114,11 @@ def test_rate_limit(client):
 
 # ---------------------------------------------------------------- reports & identifier
 
+def _report(client, ip, **body):
+    body = {"scheme_type": "prepayment", "channel": "whatsapp", **body}
+    return client.post("/api/reports", json=body, headers={"X-Forwarded-For": ip})
+
+
 def test_report_then_check_is_high_with_count(client):
     phone = "+992 93 111 22 33"
     clean = client.get("/api/identifier", params={"value": phone, "lang": "ru"}).json()
@@ -126,12 +131,43 @@ def test_report_then_check_is_high_with_count(client):
     assert r.json()["identifiers"][0]["reports_count"] == 1
 
     info = client.get("/api/identifier", params={"value": "931112233"}).json()  # 9 digits → +992
-    assert info["reports_count"] == 1 and info["risk_level"] == "high"
+    assert info["reports_count"] == 1 and info["risk_level"] == "medium"         # 1 complaint: unconfirmed
     assert info["schemes"] == ["prepayment"] and info["last_report_at"]
+    assert "1–2" in info["advice"]
 
     d = client.post("/api/check", data={"text": f"Кор дар Маскав, тамос {phone}", "lang": "tg"}).json()
-    assert d["risk_level"] == "high"
-    assert d["matches"]["identifiers"][0]["reports_count"] > 0
+    assert d["risk_level"] == "medium"
+    assert d["matches"]["identifiers"][0]["reports_count"] == 1
+
+    # The same person reporting again does not add up; 3 different reporters → high.
+    assert client.post("/api/reports", json={"scheme_type": "prepayment", "channel": "whatsapp",
+                                             "phone": phone}).status_code == 201
+    assert client.get("/api/identifier", params={"value": phone}).json()["reports_count"] == 1
+    _report(client, "10.0.0.2", phone=phone)
+    _report(client, "10.0.0.3", phone=phone)
+    info = client.get("/api/identifier", params={"value": phone}).json()
+    assert info["reports_count"] == 3 and info["risk_level"] == "high"
+    d = client.post("/api/check", data={"text": f"Кор дар Маскав, тамос {phone}", "lang": "tg"}).json()
+    assert d["risk_level"] == "high" and d["matches"]["identifiers"][0]["reports_count"] == 3
+
+
+def test_device_id_counts_as_separate_reporter(client):
+    phone = "+992 93 222 33 44"
+    for dev in ("device-aaaa-1111", "device-bbbb-2222", "device-bbbb-2222"):
+        r = client.post("/api/reports", json={"scheme_type": "prepayment", "channel": "sms", "phone": phone},
+                        headers={"X-Forwarded-For": "10.1.1.1", "X-Device-Id": dev})
+        assert r.status_code == 201
+    assert client.get("/api/identifier", params={"value": phone}).json()["reports_count"] == 2
+
+
+def test_daily_report_cap_per_ip(client, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "REPORTS_PER_IP_DAY", 2)
+    for n in range(2):
+        assert _report(client, "10.2.2.2", phone=f"+99293000000{n}").status_code == 201
+    assert_error(_report(client, "10.2.2.2", phone="+992930000009"), 429, "rate_limited")
+    assert _report(client, "10.2.2.3", phone="+992930000009").status_code == 201   # other IP is fine
 
 
 def test_report_validation(client):
@@ -292,16 +328,46 @@ def test_llm_path_rules(client, monkeypatch):
         )
 
     monkeypatch.setattr(analyzer, "llm_analyze", fake_llm)
-    phone = "+992 98 765 43 21"
-    client.post("/api/reports", json={"scheme_type": "prepayment", "channel": "imo", "phone": phone})
+    phone = "+992 98 765 43 29"
+    for ip in ("10.3.0.1", "10.3.0.2", "10.3.0.3"):
+        _report(client, ip, channel="imo", phone=phone)
     d = client.post("/api/check", data={"text": f"Работа в Москве, звоните {phone}, всё официально", "lang": "ru"}).json()
     assert d["fallback"] is False
     refs = {f["code"]: f["legal_ref"] for f in d["red_flags"]}
     assert refs["bypass_official_channel"] == good_ref           # real fragment kept
-    assert refs["no_license"] is None                            # invented article removed
-    assert d["risk_level"] == "high"                              # DB match → at least high
+    # invented "ст. 99" removed and replaced by the verified article for this flag
+    assert refs["no_license"] == legal_index.law_label("1", "ru")
+    assert d["risk_level"] == "high"                              # 3 reporters → at least high
     assert d["summary"].startswith("На этот номер")
     assert 3 <= len(d["questions"]) <= 5                          # padded
     assert d["suggested_reply"]                                   # filled from template
     assert d["country"] == "RU"
     assert any(s["ref"] == good_ref for s in d["legal_sources"])
+
+
+def test_rule_flags_merged_into_llm_answer(client, monkeypatch):
+    from app.services import analyzer
+
+    async def fake_llm(text, lang, chunks, image, mime):   # the model missed everything
+        return Analysis(risk_level="low", summary="Вакансия выглядит обычной.", red_flags=[],
+                        questions=["Q1?", "Q2?", "Q3?"], suggested_reply="Ок", scheme_type=None, country=None)
+
+    monkeypatch.setattr(analyzer, "llm_analyze", fake_llm)
+    text = "Работа в Казани, склад. Для оформления нужна предоплата 2000 сомони, пришлите фото паспорта."
+    d = client.post("/api/check", data={"text": text, "lang": "ru"}).json()
+    codes = {f["code"] for f in d["red_flags"]}
+    assert {"prepayment", "passport_request"} <= codes
+    assert d["risk_level"] == "medium" and d["fallback"] is False
+    assert all(f["title"] and f["explanation"] for f in d["red_flags"])
+
+
+def test_prompt_examples_use_real_legal_labels(client):
+    from app.services.analyzer import build_prompt
+    from app.services.legal import legal_index
+
+    p = build_prompt("текст", "ru", legal_index.core_chunks("ru"))
+    for art in ("1", "17", "18"):
+        label = legal_index.law_label(art, "ru")
+        assert f'"legal_ref":"{label}"' in p
+        assert f"[{label}]" in p or label in legal_index.format_for_prompt(legal_index.core_chunks("ru"), "ru")
+    assert "{ref_" not in p

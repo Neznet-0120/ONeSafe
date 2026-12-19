@@ -35,7 +35,9 @@ CREATE TABLE IF NOT EXISTS reports (
     ad_text TEXT,
     embedding BLOB,
     lang TEXT,
-    seeded INTEGER NOT NULL DEFAULT 0
+    seeded INTEGER NOT NULL DEFAULT 0,
+    reporter_hash TEXT,   -- HMAC of device id (X-Device-Id) or IP: complaints are counted per reporter
+    ip_hash TEXT          -- HMAC of IP: daily per-IP cap
 );
 CREATE INDEX IF NOT EXISTS idx_reports_created ON reports(created_at);
 
@@ -90,8 +92,18 @@ async def connect(path: Path) -> aiosqlite.Connection:
     await conn.execute("PRAGMA journal_mode=WAL")
     await conn.execute("PRAGMA foreign_keys=ON")
     await conn.executescript(SCHEMA)
+    await _migrate(conn)
     await conn.commit()
     return conn
+
+
+async def _migrate(conn: aiosqlite.Connection) -> None:
+    """Add columns introduced after the first release to an existing onesafe.db."""
+    cols = {r[1] for r in await (await conn.execute("PRAGMA table_info(reports)")).fetchall()}
+    for col in ("reporter_hash", "ip_hash"):
+        if col not in cols:
+            await conn.execute(f"ALTER TABLE reports ADD COLUMN {col} TEXT")
+    await conn.execute("CREATE INDEX IF NOT EXISTS idx_reports_ip ON reports(ip_hash, created_at)")
 
 
 async def init_db(path: Path) -> aiosqlite.Connection:

@@ -76,7 +76,7 @@ async def stats():
             GROUP BY scheme_type ORDER BY n DESC""", start)]
     top = [IdentifierMatch(kind=r["kind"], display=r["display"], reports_count=r["n"], last_reported_at=r["last"])
            for r in await many(
-               """SELECT i.kind, MAX(i.display) AS display, COUNT(DISTINCT i.report_id) AS n, MAX(r.created_at) AS last
+               """SELECT i.kind, MAX(i.display) AS display, COUNT(DISTINCT COALESCE(r.reporter_hash, 'r' || r.id)) AS n, MAX(r.created_at) AS last
                   FROM identifiers i JOIN reports r ON r.id = i.report_id
                   GROUP BY i.value_hash, i.kind ORDER BY n DESC, last DESC LIMIT 10""")]
     recent = [RecentReport(report_id=r["id"], created_at=r["created_at"], scheme_type=r["scheme_type"],

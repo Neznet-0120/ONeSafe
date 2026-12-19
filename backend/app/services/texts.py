@@ -106,6 +106,12 @@ MATCH_NOTE: dict[str, str] = {
     "en": "This number, card or a similar ad has already been reported.",
 }
 
+MATCH_NOTE_WEAK: dict[str, str] = {
+    "ru": "На этот номер, карту или похожее объявление уже жаловались (пока 1–2 человека) — будьте осторожны.",
+    "tg": "Ба ин рақам, корт ё эълони монанд аллакай шикоят кардаанд (ҳоло 1–2 нафар) — эҳтиёт шавед.",
+    "en": "This number, card or a similar ad has been reported by 1–2 people so far — be careful.",
+}
+
 MATCH_ADVICE: dict[str, str] = {
     "ru": "Не переводите деньги и не отправляйте документы.",
     "tg": "Пул нафиристед ва ҳуҷҷатҳоро нафиристед.",
@@ -185,6 +191,11 @@ IDENTIFIER_ADVICE: dict[str, dict[str, str]] = {
         "ru": "Осторожно: на этот реквизит уже есть жалобы. Не переводите деньги. Законное агентство не просит переводить деньги на личную карту.",
         "tg": "Эҳтиёт: ба ин реквизит аллакай шикоят ҳаст. Пул нафиристед. Агентии қонунӣ интиқоли пулро ба корти шахсӣ талаб намекунад.",
         "en": "Careful: this has already been reported. Do not send money. A legitimate agency never asks for transfers to a personal card.",
+    },
+    "unconfirmed": {
+        "ru": "На этот реквизит уже пожаловались 1–2 человека. Это ещё не подтверждено, но будьте осторожны: не переводите предоплату на личную карту.",
+        "tg": "Ба ин реквизит аллакай 1–2 нафар шикоят кардаанд. Ин ҳоло тасдиқ нашудааст, аммо эҳтиёт шавед: пешпардохтро ба корти шахсӣ нафиристед.",
+        "en": "1–2 people have already reported this. It is not confirmed yet, but be careful: do not send prepayment to a personal card.",
     },
     "clean": {
         "ru": "Жалоб на этот реквизит пока нет, но это не гарантия. Законное агентство не просит переводить деньги на личную карту.",

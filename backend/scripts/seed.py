@@ -5,6 +5,9 @@
 - Demo checks: every ad is run through the rule-based analysis (no API quota used) and
   stored as a check with source='seed', spread over the last 14 days, so the dashboard
   chart is not empty. Disable with --no-demo-checks.
+- Demo number: +992 90 123 45 67 (ends in 4567, the frontend's mock) is in exactly
+  DEMO_PHONE_REPORTS WhatsApp ads, each from a different reporter, so the
+  "check before paying" demo shows 3 complaints / high risk.
 Idempotent: re-running replaces only previously seeded rows.
 
 Usage:  python scripts/seed.py [--no-embed] [--no-demo-checks]
@@ -26,9 +29,13 @@ from app.config import settings  # noqa: E402
 from app.db import close_db, init_db, vec_to_blob  # noqa: E402
 from app.services import analyzer  # noqa: E402
 from app.services.extractor import extract, mask_cards  # noqa: E402
-from app.services.hashing import make_card, make_phone, make_username_or_url  # noqa: E402
+from app.services.hashing import keyed_hash, make_card, make_phone, make_username_or_url  # noqa: E402
 from app.services.legal import legal_index  # noqa: E402
 from app.services.llm import LLMError, llm  # noqa: E402
+from app.services.matcher import identifier_info  # noqa: E402
+
+DEMO_PHONE = "+992901234567"
+DEMO_PHONE_REPORTS = 3
 
 
 def ts(days_ago: float, rnd: random.Random) -> str:
@@ -62,12 +69,15 @@ async def main(embed: bool, demo_checks: bool) -> None:
         print("No GEMINI_API_KEY — seeding without embeddings (lexical matching still works).")
 
     n_ids = 0
-    for ad, vec in zip(scams, vectors):
+    for n, (ad, vec) in enumerate(zip(scams, vectors)):
+        # Every seed report counts as a separate reporter (no ip_hash: not subject to the daily IP cap).
         cur = await db.execute(
-            """INSERT INTO reports (created_at, check_id, scheme_type, country, channel, ad_text, embedding, lang, seeded)
-               VALUES (?, NULL, ?, ?, ?, ?, ?, ?, 1)""",
+            """INSERT INTO reports (created_at, check_id, scheme_type, country, channel, ad_text, embedding, lang, seeded,
+                                    reporter_hash)
+               VALUES (?, NULL, ?, ?, ?, ?, ?, ?, 1, ?)""",
             (ts(ad.get("days_ago", 0), rnd), ad.get("scheme_type") or "other", ad.get("country"),
-             ad.get("channel") or "other", mask_cards(ad["text"]), vec_to_blob(vec), ad.get("lang")))
+             ad.get("channel") or "other", mask_cards(ad["text"]), vec_to_blob(vec), ad.get("lang"),
+             keyed_hash("reporter", f"seed:{n}")))
         rid = cur.lastrowid
         idents = {}
         for raw, maker in ((ad.get("phone"), make_phone), (ad.get("card"), make_card),
@@ -81,6 +91,9 @@ async def main(embed: bool, demo_checks: bool) -> None:
         n_ids += len(idents)
     await db.commit()
     print(f"Seeded {len(scams)} reports with {n_ids} identifiers.")
+    count, _, _ = await identifier_info(make_phone(DEMO_PHONE))
+    mark = "OK" if count == DEMO_PHONE_REPORTS else "WARNING: expected %d" % DEMO_PHONE_REPORTS
+    print(f"Demo number {make_phone(DEMO_PHONE).display}: {count} complaints from distinct reporters ({mark}).")
 
     if demo_checks:
         for ad in ads:

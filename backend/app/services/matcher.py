@@ -75,14 +75,16 @@ report_index = ReportIndex()
 
 
 async def lookup_identifiers(idents: list[Identifier]) -> list[IdentifierMatch]:
-    """Identifiers that already have reports, with count and last report date."""
+    """Identifiers that already have reports, with the number of distinct reporters and last report date.
+
+    One person reporting the same number five times counts once (reporter = device id or IP)."""
     if not idents:
         return []
     db = get_db()
     out: list[IdentifierMatch] = []
     for ident in idents:
         row = await (await db.execute(
-            """SELECT COUNT(DISTINCT i.report_id) AS n, MAX(r.created_at) AS last
+            """SELECT COUNT(DISTINCT COALESCE(r.reporter_hash, 'r' || r.id)) AS n, MAX(r.created_at) AS last
                FROM identifiers i JOIN reports r ON r.id = i.report_id
                WHERE i.value_hash = ?""", (ident.value_hash,))).fetchone()
         if row and row["n"]:
@@ -94,7 +96,7 @@ async def lookup_identifiers(idents: list[Identifier]) -> list[IdentifierMatch]:
 async def identifier_info(ident: Identifier) -> tuple[int, str | None, list[str]]:
     db = get_db()
     row = await (await db.execute(
-        """SELECT COUNT(DISTINCT i.report_id) AS n, MAX(r.created_at) AS last
+        """SELECT COUNT(DISTINCT COALESCE(r.reporter_hash, 'r' || r.id)) AS n, MAX(r.created_at) AS last
            FROM identifiers i JOIN reports r ON r.id = i.report_id WHERE i.value_hash = ?""",
         (ident.value_hash,))).fetchone()
     schemes = await (await db.execute(

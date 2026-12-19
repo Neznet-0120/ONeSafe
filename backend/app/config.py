@@ -36,6 +36,13 @@ class Settings:
     GEMINI_API_KEY: str = field(default_factory=lambda: _env("GEMINI_API_KEY"))
     GEMINI_API_KEY_BACKUP: str = field(default_factory=lambda: _env("GEMINI_API_KEY_BACKUP"))
     LLM_MODEL: str = field(default_factory=lambda: _env("LLM_MODEL", "gemini-2.5-flash"))
+    # Comma-separated fallback chain, tried in order (e.g. "gemini-3.5-flash-lite,gemini-2.5-flash").
+    # Empty = just LLM_MODEL.
+    LLM_MODELS: list[str] = field(default_factory=lambda: [
+        m.strip() for m in (_env("LLM_MODELS") or _env("LLM_MODEL", "gemini-2.5-flash")).split(",") if m.strip()
+    ])
+    # How long an identical check reuses the previous analysis (keeps a demo stable).
+    LLM_CACHE_TTL_MIN: int = field(default_factory=lambda: int(_env("LLM_CACHE_TTL_MIN", "30")))
     EMBED_MODEL: str = field(default_factory=lambda: _env("EMBED_MODEL", "gemini-embedding-001"))
     EMBED_DIM: int = field(default_factory=lambda: int(_env("EMBED_DIM", "768")))
     LLM_TIMEOUT_S: float = field(default_factory=lambda: float(_env("LLM_TIMEOUT_S", "20")))
@@ -57,6 +64,11 @@ class Settings:
     CORS_ORIGINS: list[str] = field(
         default_factory=lambda: [o.strip() for o in _env("CORS_ORIGINS", "http://localhost:5500").split(",") if o.strip()]
     )
+
+    # Distinct reporters (device or IP) on one identifier needed for "high"; fewer -> "medium".
+    COMPLAINTS_HIGH: int = field(default_factory=lambda: int(_env("COMPLAINTS_HIGH", "3")))
+    # Max complaints accepted from one IP per 24 h.
+    REPORTS_PER_IP_DAY: int = field(default_factory=lambda: int(_env("REPORTS_PER_IP_DAY", "5")))
 
     RATE_LIMIT_PER_MIN: int = field(default_factory=lambda: int(_env("RATE_LIMIT_PER_MIN", "20")))
     TRUST_PROXY: bool = field(default_factory=lambda: _bool(os.getenv("TRUST_PROXY"), True))

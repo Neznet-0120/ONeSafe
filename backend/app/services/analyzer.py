@@ -38,7 +38,10 @@ log = logging.getLogger("onesafe.analyzer")
 
 MIN_TEXT = 30
 RISK_ORDER = {"unknown": 0, "low": 1, "medium": 2, "high": 3}
-CACHE_TTL_S = 30 * 60
+CACHE_TTL_S = settings.LLM_CACHE_TTL_MIN * 60
+# Rule flags precise enough to add to a Gemini answer when the model missed them.
+MERGE_CODES = {"prepayment", "passport_request", "refund_promise", "paid_info", "no_contract", "urgency",
+               "messenger_only"}
 
 _PROMPT_CACHE: dict[str, str] = {}
 _cache: dict[str, tuple[float, Analysis]] = {}
@@ -99,6 +102,9 @@ def build_prompt(text: str, lang: str, chunks: list[Chunk]) -> str:
     return (load_prompt("analyze.txt")
             .replace("{lang_name}", texts.LANG_NAMES[lang])
             .replace("{example_ref}", example)
+            .replace("{ref_1}", legal_index.law_label("1", lang))
+            .replace("{ref_17}", legal_index.law_label("17", lang))
+            .replace("{ref_18}", legal_index.law_label("18", lang))
             .replace("{countries}", agreement_countries_text())
             .replace("{legal_chunks}", legal_index.format_for_prompt(chunks, lang))
             .replace("{text}", text or "(текст отсутствует, см. изображение)"))
@@ -127,8 +133,37 @@ def _country_code(value: str | None) -> str | None:
     return v if re.fullmatch(r"[A-Z]{2}", v) else None
 
 
+def _law_ref(code: str, lang: str) -> str | None:
+    art = texts.FLAG_LAW_ARTICLE.get(code)
+    return legal_index.law_label(art, lang) if art else None
+
+
+def merge_rule_flags(a: Analysis, text: str, lang: str, has_identifiers: bool) -> tuple[Analysis, int]:
+    """Add high-confidence keyword flags that the model missed. Returns (analysis, how many added)."""
+    found, _ = fallback.detect_flags(text, has_identifiers=has_identifiers)
+    have = {f.code for f in a.red_flags}
+    extra = []
+    for code, quote in found:
+        if code in MERGE_CODES and code not in have:
+            have.add(code)
+            title, expl = texts.flag_text(code, lang)
+            extra.append(RedFlag(code=code, title=title, explanation=expl, quote=quote, legal_ref=_law_ref(code, lang)))
+    if not extra:
+        return a, 0
+    return a.model_copy(update={"red_flags": list(a.red_flags) + extra}), len(extra)
+
+
+def complaint_count(matches: Matches) -> int:
+    """Strongest evidence from the DB: distinct reporters on one identifier, or number of similar reports."""
+    ids = max((m.reports_count for m in matches.identifiers), default=0)
+    return max(ids, len(matches.similar_reports))
+
+
 def apply_rules(a: Analysis, *, lang: str, text: str, has_image: bool, chunks: list[Chunk],
                 matches: Matches, identifiers: list[Identifier], used_fallback: bool) -> Analysis:
+    merged = 0
+    if not used_fallback:
+        a, merged = merge_rule_flags(a, text, lang, bool(identifiers))
     # Red flags: one per code, cards masked in quotes, legal refs only from passed fragments.
     allowed = chunks + [c for c in legal_index.core_chunks(lang) if c not in chunks]
     flags: list[RedFlag] = []
@@ -142,6 +177,8 @@ def apply_rules(a: Analysis, *, lang: str, text: str, has_image: bool, chunks: l
             ref = f.legal_ref  # fallback cites only verified law articles
         else:
             ref = legal_index.validate_ref(f.legal_ref, allowed, lang)
+        if ref is None:
+            ref = _law_ref(f.code, lang)  # verified law article for no_license / bypass / paid_info
         flags.append(f.model_copy(update={"quote": quote[:160] if quote else None, "legal_ref": ref}))
     a = a.model_copy(update={"red_flags": flags})
 
@@ -154,7 +191,7 @@ def apply_rules(a: Analysis, *, lang: str, text: str, has_image: bool, chunks: l
 
     # Internal consistency.
     codes = {f.code for f in flags}
-    if risk == "low" and len(flags) >= 2:
+    if risk == "low" and (len(flags) >= 2 or merged):
         risk = "medium"
     if "prepayment" in codes and any(i.kind == "card" for i in identifiers) and RISK_ORDER[risk] < RISK_ORDER["high"]:
         risk = "high"
@@ -163,14 +200,17 @@ def apply_rules(a: Analysis, *, lang: str, text: str, has_image: bool, chunks: l
     if RISK_ORDER[risk] > RISK_ORDER[a.risk_level] and a.risk_level in ("low", "unknown"):
         summary = texts.SUMMARIES[risk][lang]
 
-    # Known identifier or similar report → not below high, and say so first.
-    if matches.identifiers or matches.similar_reports:
-        if RISK_ORDER[risk] < RISK_ORDER["high"]:
-            risk = "high"
+    # Complaints in the DB: COMPLAINTS_HIGH+ distinct reporters → not below high; 1–2 → not below medium.
+    n = complaint_count(matches)
+    if n:
+        floor, note = ("high", texts.MATCH_NOTE[lang]) if n >= settings.COMPLAINTS_HIGH \
+            else ("medium", texts.MATCH_NOTE_WEAK[lang])
+        if RISK_ORDER[risk] < RISK_ORDER[floor]:
+            risk = floor
             if a.risk_level in ("low", "unknown") or not flags:
                 summary = texts.MATCH_ADVICE[lang]
-        if texts.MATCH_NOTE[lang] not in summary:
-            summary = f"{texts.MATCH_NOTE[lang]} {summary}"
+        if note not in summary:
+            summary = f"{note} {summary}"
 
     questions = [q.strip() for q in a.questions if q and q.strip()][:5]
     if len(questions) < 3:

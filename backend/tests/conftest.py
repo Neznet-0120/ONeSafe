@@ -13,6 +13,8 @@ os.environ.update({
     "HASH_SALT": "test-salt",
     "FRONTEND_DIR": str(Path(_tmp) / "no-frontend"),
     "RATE_LIMIT_PER_MIN": "20",
+    "REPORTS_PER_IP_DAY": "1000",   # all tests share one client IP; the cap has its own test
+    "COMPLAINTS_HIGH": "3",
 })
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 

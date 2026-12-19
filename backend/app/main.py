@@ -55,7 +55,7 @@ async def lifespan(app: FastAPI):
     await report_index.load()
     await legal_index.load()
     log.info("LLM %s (model=%s, embeddings=%s)", "enabled" if llm.enabled else "DISABLED — rule-based fallback only",
-             settings.LLM_MODEL, settings.EMBED_MODEL)
+             ",".join(settings.LLM_MODELS), settings.EMBED_MODEL)
     task = asyncio.create_task(backfill_embeddings())
     yield
     task.cancel()

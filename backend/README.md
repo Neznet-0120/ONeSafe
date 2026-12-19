@@ -116,7 +116,7 @@ ruff check . && ruff format --check .
 | Выкатить закоммиченный HEAD | `deploy/deploy.sh` (с ноутбука; `.env` и БД не отправляются) |
 | Секреты | `/opt/onesafe/.env` на сервере (права 600). После правки: `cd /opt/onesafe && docker compose up -d` |
 | Логи | `cd /opt/onesafe && docker compose logs -f api bot` |
-| Резервная копия | `docker compose exec api python scripts/backup_db.py` → `/data/backups` в томе |
+| Резервная копия | `docker compose exec api python scripts/backup_db.py --dir /data/backups` (в томе `onesafe_data`) |
 | Снять сайт | удалить `onesafe.conf` у onestore, `nginx -t`, `nginx -s reload`; `docker compose down` в `/opt/onesafe` |
 
 Не менять `HASH_SALT` на сервере после загрузки данных — иначе заново `load_legal.py` и `seed.py`.

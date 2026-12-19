@@ -41,7 +41,14 @@ def inline_schema(model: type[BaseModel]) -> dict[str, Any]:
         if isinstance(node, dict):
             if "$ref" in node:
                 return walk(copy.deepcopy(defs[node["$ref"].split("/")[-1]]))
-            return {k: walk(v) for k, v in node.items() if k not in ("title", "default", "examples")}
+            out = {}
+            for k, v in node.items():
+                if k == "properties" and isinstance(v, dict):
+                    # Field names are data, not metadata: a field called "title" must stay.
+                    out[k] = {name: walk(sub) for name, sub in v.items()}
+                elif k not in ("title", "default", "examples"):
+                    out[k] = walk(v)
+            return out
         if isinstance(node, list):
             return [walk(v) for v in node]
         return node
@@ -53,6 +60,7 @@ class GeminiClient:
     def __init__(self) -> None:
         self._clients: dict[str, Any] = {}
         self._down_until = 0.0
+        self._no_thinking = False
 
     # ------------------------------------------------------------ plumbing
     @property
@@ -83,6 +91,7 @@ class GeminiClient:
 
     def reset(self) -> None:
         self._down_until = 0.0
+        self._no_thinking = False
 
     async def _call(self, fn_name: str, **kwargs) -> Any:
         """Call client.aio.models.<fn_name> with timeout and backup-key failover on 429."""
@@ -91,15 +100,34 @@ class GeminiClient:
         from google.genai import errors as genai_errors
 
         last_exc: Exception | None = None
-        for i, key in enumerate(self._keys()):
-            fn = getattr(self._client(key).aio.models, fn_name)
+        keys = self._keys()
+        retried_5xx = False
+        i = 0
+        while i < len(keys):
+            fn = getattr(self._client(keys[i]).aio.models, fn_name)
             try:
                 return await asyncio.wait_for(fn(**kwargs), timeout=settings.LLM_TIMEOUT_S)
             except genai_errors.APIError as exc:
                 last_exc = exc
-                if exc.code == 429 and i == 0 and len(self._keys()) > 1:
-                    log.warning("429 on primary key, retrying with backup key")
+                cfg = kwargs.get("config")
+                if exc.code == 400 and getattr(cfg, "thinking_config", None) is not None:
+                    # Not every model accepts thinking_budget (e.g. Gemini 3.x): drop it for good and retry.
+                    log.warning("Model %s rejected thinking_config; retrying without it. Clear LLM_THINKING_BUDGET "
+                                "in .env to silence this.", settings.LLM_MODEL)
+                    self._no_thinking = True
+                    kwargs["config"] = cfg.model_copy(update={"thinking_config": None})
                     continue
+                if exc.code in (500, 502, 503, 504) and not retried_5xx:
+                    # Google-side overload ("high demand") is usually momentary: one quick retry.
+                    retried_5xx = True
+                    log.info("Gemini %s, retrying once", exc.code)
+                    await asyncio.sleep(1.0)
+                    continue
+                if exc.code == 429 and i == 0 and len(keys) > 1:
+                    log.warning("429 on primary key, retrying with backup key")
+                    i += 1
+                    continue
+                log.warning("Gemini API error %s: %s", exc.code, str(exc)[:300])
                 if exc.code in (401, 403):
                     self._trip(f"auth error {exc.code}")
                 elif exc.code == 429:
@@ -122,7 +150,7 @@ class GeminiClient:
         if schema is not None:
             kwargs["response_mime_type"] = "application/json"
             kwargs["response_json_schema"] = inline_schema(schema)
-        if settings.LLM_THINKING_BUDGET is not None:
+        if settings.LLM_THINKING_BUDGET is not None and not self._no_thinking:
             kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=settings.LLM_THINKING_BUDGET)
         return types.GenerateContentConfig(**kwargs)
 

@@ -80,3 +80,25 @@ def test_inline_schema_has_no_refs():
     s = inline_schema(Analysis)
     assert "$defs" not in s and "$ref" not in str(s)
     assert s["properties"]["red_flags"]["items"]["properties"]["code"]["enum"]
+
+
+def test_inline_schema_keeps_fields_named_title():
+    """Regression: a field called 'title' was stripped as metadata → Gemini 400."""
+    from app.services.simulator import GradeOut, RecruiterOut
+
+    def check(node):
+        if isinstance(node, dict):
+            if "required" in node:
+                assert set(node["required"]) <= set(node.get("properties", {})), node
+            for v in node.values():
+                check(v)
+        elif isinstance(node, list):
+            for v in node:
+                check(v)
+
+    for model in (Analysis, GradeOut, RecruiterOut):
+        s = inline_schema(model)
+        check(s)
+        assert "title" not in s  # metadata title removed at top level
+    flag = inline_schema(Analysis)["properties"]["red_flags"]["items"]
+    assert "title" in flag["properties"]

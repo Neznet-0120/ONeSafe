@@ -72,3 +72,23 @@ def test_network_error_trips_breaker(monkeypatch):
     assert len(fakes["k1"].calls) == 1
     c.reset()
     assert asyncio.run(c.generate_json(["p"], Analysis)).risk_level == "high"
+
+
+def test_thinking_config_rejected_is_dropped(monkeypatch):
+    bad = genai_errors.ClientError(400, {"error": {"message": "Request contains an invalid argument."}})
+    c, fakes = make_client(monkeypatch, [bad, GOOD, GOOD])
+    assert asyncio.run(c.generate_json(["p"], Analysis)).risk_level == "high"
+    assert fakes["k1"].calls[0]["config"].thinking_config is not None
+    assert fakes["k1"].calls[1]["config"].thinking_config is None
+    asyncio.run(c.generate_json(["p"], Analysis))
+    assert fakes["k1"].calls[2]["config"].thinking_config is None   # remembered
+
+
+def test_503_retried_once(monkeypatch):
+    busy = genai_errors.ServerError(503, {"error": {"message": "high demand"}})
+    c, fakes = make_client(monkeypatch, [busy, GOOD])
+    assert asyncio.run(c.generate_json(["p"], Analysis)).risk_level == "high"
+    c, _ = make_client(monkeypatch, [busy, busy])
+    with pytest.raises(LLMError):
+        asyncio.run(c.generate_json(["p"], Analysis))
+    assert c.available          # overload is not an outage: no circuit-breaker trip

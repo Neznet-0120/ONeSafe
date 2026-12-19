@@ -1,0 +1,45 @@
+# ONeSafe on the shared VPS. Lives in /opt/onesafe, separate from /opt/onestore.
+# Only link to onestore: its nginx reaches `onesafe-api:8000` over the onestore_default network
+# (see deploy/nginx/onesafe.conf). No published ports.
+name: onesafe
+
+x-common: &common
+  image: onesafe:latest
+  restart: unless-stopped
+  env_file: .env
+  volumes:
+    - data:/data
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  api:
+    <<: *common
+    build:
+      context: ./app
+      dockerfile: backend/Dockerfile
+    networks:
+      default: {}
+      onestore:
+        aliases: [onesafe-api]
+
+  bot:
+    <<: *common
+    command: ["python", "-m", "bot"]
+    environment:
+      BOT_BACKEND_URL: http://api:8000
+    healthcheck:
+      disable: true
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  data:
+    name: onesafe_data
+
+networks:
+  onestore:
+    external: true
+    name: onestore_default

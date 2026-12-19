@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="tg" data-title-key="admin.page_title">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#47061b">
+  <meta name="robots" content="noindex, nofollow">
+  <script>
+    (function () {
+      var p = null;
+      try { p = localStorage.getItem('onesafe.theme'); } catch (e) {}
+      if (p === 'light' || p === 'dark') document.documentElement.setAttribute('data-theme', p);
+      var dark = p === 'dark' || (p !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      var m = document.querySelector('meta[name="theme-color"]');
+      if (m) m.setAttribute('content', dark ? '#141012' : '#47061b');
+    })();
+  </script>
+  <title>ONeSafe · IOM</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/admin.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+  <script type="module" src="js/admin.js"></script>
+</head>
+<body class="admin">
+  <header class="admin-header">
+    <a href="admin.html" class="logo">
+      <img src="icons/icon.svg" alt="" width="32" height="32">
+      <span>ONeSafe</span>
+      <span class="logo-tag" data-i18n="admin.tag"></span>
+    </a>
+    <div class="header-actions">
+      <div class="lang-switch" role="group" data-i18n-aria-label="settings.language">
+        <button type="button" data-lang="tg" lang="tg">TJ</button>
+        <button type="button" data-lang="ru" lang="ru">RU</button>
+        <button type="button" data-lang="en" lang="en">EN</button>
+      </div>
+      <button type="button" id="theme-toggle" class="icon-btn" data-i18n-aria-label="theme.toggle" data-i18n-title="theme.toggle">
+        <span aria-hidden="true"></span>
+      </button>
+      <button type="button" id="logout" class="btn btn-ghost btn-sm" hidden data-i18n="admin.logout"></button>
+    </div>
+  </header>
+  <div id="offline-banner" class="offline-banner" role="status" aria-live="polite" hidden>
+    <span aria-hidden="true">📡</span> <span data-i18n="offline.banner"></span>
+  </div>
+  <main id="admin" class="admin-main">
+    <div class="state state-loading boot"><span class="spinner" aria-hidden="true"></span></div>
+  </main>
+</body>
+</html>

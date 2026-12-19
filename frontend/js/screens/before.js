@@ -87,7 +87,8 @@ function renderCountry(root, code, ctx) {
       const todo = Array.isArray(c.checklist) && c.checklist.length ? c.checklist : GENERIC_CHECKLIST.map((k) => t(k));
       const detailed = agreements.length || c.summary;
 
-      body.replaceChildren(
+      // Нативный replaceChildren превращает null в текст «null» — пустые блоки отфильтровываем.
+      body.replaceChildren(...[
         cachedNote(cached) || '',
         h('div', { class: 'badge-row' },
           c.has_agreement ? h('span', { class: 'badge', text: t('before.has_agreement') }) : h('span', { class: 'badge badge-muted', text: t('before.no_agreement') }),
@@ -101,7 +102,8 @@ function renderCountry(root, code, ctx) {
           h('h2', { text: t('before.where_to_go') }),
           h('p', { text: c.where_to_go || t('before.where_default') })),
         h('p', { class: 'fine-print', text: t('before.disclaimer') }),
-        h('a', { class: 'btn btn-secondary btn-block', href: '#/help', text: t('before.free_help') }));
+        h('a', { class: 'btn btn-secondary btn-block', href: '#/help', text: t('before.free_help') })
+      ].filter(Boolean));
     } catch (err) {
       if (isAbort(err) || !ctx.alive()) return;
       body.replaceChildren(errorView(err, load),

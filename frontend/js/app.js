@@ -24,7 +24,7 @@ const onError = (root, err) => {
 
 const ROUTES = [
   { pattern: /^\/onboarding$/, screen: onboarding, tab: null },
-  { pattern: /^\/check$/, screen: check, tab: 'check' },
+  { pattern: /^\/check(?:\?.*)?$/, screen: check, tab: 'check' }, // ?error=… — после «Поделиться»
   { pattern: /^\/result\/([^/]+)$/, screen: result, tab: 'check' },
   { pattern: /^\/report$/, screen: report, tab: 'report' },
   { pattern: /^\/pay$/, screen: pay, tab: 'more' },

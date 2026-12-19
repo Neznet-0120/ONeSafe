@@ -1,7 +1,7 @@
 // #/check — главная: ввод текста / скриншота / голоса и запуск проверки.
 
 import { t, getLang } from '../i18n.js';
-import { h, icon, toast, errorView, isAbort, pageHead } from '../ui.js';
+import { h, icon, toast, errorView, errorMessage, isAbort, pageHead } from '../ui.js';
 import { checkMessage, checkVoice } from '../api.js';
 import { state, rememberInput } from '../store.js';
 import { navigate } from '../router.js';
@@ -101,6 +101,14 @@ function voiceSupported() {
 }
 
 export function render(root, params, ctx) {
+  // «Поделиться» (/share-target) при ошибке возвращает на #/check?error=<код>.
+  const shareError = /[?&]error=([a-z_0-9]+)/.exec(ctx.path || '');
+  if (shareError) {
+    history.replaceState(null, '', '#/check');
+    const code = shareError[1] === '1' ? 'server_error' : shareError[1];
+    setTimeout(() => toast(errorMessage({ code })), 0);
+  }
+
   let controller = null;
   let loading = null;
   let recorder = null;

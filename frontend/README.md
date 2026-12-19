@@ -4,20 +4,24 @@
 
 ## Запуск
 
+Вместе с бэкендом (основной способ): бэкенд сам раздаёт эту папку.
+
 ```bash
-cd frontend
-python -m http.server 5500
+cd backend && .venv/bin/python scripts/serve.py   # API + Telegram-бот
 ```
 
-Открыть `http://localhost:5500` (с телефона в той же Wi-Fi: `http://<IP ноутбука>:5500`).
+Открыть `http://localhost:8000` (с телефона в той же Wi-Fi: `http://<IP ноутбука>:8000`), панель IOM — `/admin.html`.
+
+Только фронтенд на моках: поставить `USE_MOCK: true` в `js/config.js` и запустить `python -m http.server 5500` в `frontend/`.
 Установка PWA, «Поделиться» (Share Target), микрофон и service worker работают только по HTTPS или на `localhost`.
 
 ## Моки → настоящий API
 
-`js/config.js`: `USE_MOCK: true` — тестовые данные из `js/mock.js`; `false` — запросы к бэкенду по контракту (раздел 4 ТЗ).
+`js/config.js`: `USE_MOCK: false` (по умолчанию) — запросы к бэкенду по контракту (раздел 4 ТЗ); `true` — тестовые данные из `js/mock.js`.
+Каждый запрос несёт `X-Device-Id` — случайный анонимный ID из `localStorage` (бэкенд считает жалобы от разных людей, а не от одного IP). Язык дублируется в куку `lang` — она нужна «Поделиться» (`/share-target`).
 Все запросы — только в `js/api.js`.
 
-## Как вызвать любое состояние (при `USE_MOCK: true`)
+## Как вызвать любое состояние (только при `USE_MOCK: true`)
 
 | Ввод на экране «Проверить» | Результат |
 | --- | --- |

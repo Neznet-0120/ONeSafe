@@ -22,8 +22,15 @@ function readStoredLang() {
   }
 }
 
+// Кука lang нужна бэкенду для «Поделиться» (/share-target): там нет JS, только форма.
+function setLangCookie(lang) {
+  try { document.cookie = `lang=${lang}; path=/; max-age=31536000; SameSite=Lax`; } catch (e) { /* без куки — таджикский */ }
+}
+setLangCookie(current);
+
 function storeLang(lang) {
   try { localStorage.setItem(STORAGE_KEY, lang); } catch (e) { /* хранилище недоступно */ }
+  setLangCookie(lang);
 }
 
 export function getLang() {

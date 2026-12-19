@@ -225,3 +225,27 @@ def test_html_is_escaped():
 def test_identifier_detection(text, expected):
     from bot.app import looks_like_identifier
     assert looks_like_identifier(text) is expected
+
+
+def test_telegram_send_retries_on_connect_error(client):
+    fake = FakeTelegram()
+    fails = {"n": 2}
+
+    async def flaky(request):
+        if request.url.path.endswith("/sendMessage") and fails["n"]:
+            fails["n"] -= 1
+            raise httpx.ConnectTimeout("tls handshake timed out")
+        return await fake.handler(request)
+
+    tg = Telegram(TOKEN, transport=httpx.MockTransport(flaky))
+    bot = OneSafeBot(tg, OneSafeApi("http://api", settings.BOT_API_KEY, transport=backend_transport(client)),
+                     salt=settings.HASH_SALT)
+    import bot.clients as clients
+    orig = clients.asyncio.sleep
+    clients.asyncio.sleep = lambda s: orig(0)
+    try:
+        run(bot, msg(user=31, text="/help"))
+    finally:
+        clients.asyncio.sleep = orig
+    assert fake.texts()[0] == t("welcome", "tg")    # delivered on the 3rd attempt, once
+    assert len(fake.sent()) == 1

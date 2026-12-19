@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 from typing import Any
 
 import httpx
+
+log = logging.getLogger("onesafe.bot")
+# The request never reached Telegram → safe to resend without duplicating a message.
+RETRYABLE = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
 
 
 class TelegramError(Exception):
@@ -24,9 +30,17 @@ class Telegram:
     async def close(self) -> None:
         await self.http.aclose()
 
-    async def call(self, method: str, **params: Any) -> Any:
+    async def call(self, method: str, *, attempts: int = 4, **params: Any) -> Any:
         params = {k: v for k, v in params.items() if v is not None}
-        r = await self.http.post(f"{self.base}/bot{self.token}/{method}", json=params)
+        for n in range(attempts):
+            try:
+                r = await self.http.post(f"{self.base}/bot{self.token}/{method}", json=params)
+                break
+            except RETRYABLE as exc:
+                if n == attempts - 1:
+                    raise TelegramError(f"network: {type(exc).__name__}") from None
+                log.info("Telegram %s: %s, retry %d", method, type(exc).__name__, n + 1)
+                await asyncio.sleep(1.5 * (n + 1))
         try:
             data = r.json()
         except ValueError:
@@ -45,7 +59,14 @@ class Telegram:
         info = await self.call("getFile", file_id=file_id)
         if (info.get("file_size") or 0) > max_bytes or not info.get("file_path"):
             return None
-        r = await self.http.get(f"{self.base}/file/bot{self.token}/{info['file_path']}")
+        for n in range(4):
+            try:
+                r = await self.http.get(f"{self.base}/file/bot{self.token}/{info['file_path']}")
+                break
+            except RETRYABLE:
+                if n == 3:
+                    raise TelegramError("network: download failed") from None
+                await asyncio.sleep(1.5 * (n + 1))
         r.raise_for_status()
         return r.content if len(r.content) <= max_bytes else None
 

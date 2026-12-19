@@ -105,3 +105,18 @@ ruff check . && ruff format --check .
 2. Статика уже подключена **последней** в `app/main.py`: если `FRONTEND_DIR` (по умолчанию `../frontend`) содержит `index.html`, сервер отдаёт фронтенд с `/`.
 3. В `frontend/js/config.js` — `USE_MOCK: false`.
 4. `uvicorn app.main:app --host 0.0.0.0 --port 8000` + HTTPS-туннель (ngrok / Cloudflare Tunnel) → установить PWA на Android → «Поделиться» из WhatsApp.
+
+## Деплой (onesafe.oneads.me)
+
+На VPS рядом с проектом onestore, отдельным Docker-проектом `/opt/onesafe` (контейнеры `onesafe-api-1`, `onesafe-bot-1`, данные в томе `onesafe_data`).
+Наружу проект смотрит только через nginx onestore: файл `/opt/onestore/deploy/nginx/onesafe.conf` (копия `deploy/nginx/onesafe.conf`). Сертификат продлевает существующий cron onestore (`certbot renew`).
+
+| Что | Команда |
+|---|---|
+| Выкатить закоммиченный HEAD | `deploy/deploy.sh` (с ноутбука; `.env` и БД не отправляются) |
+| Секреты | `/opt/onesafe/.env` на сервере (права 600). После правки: `cd /opt/onesafe && docker compose up -d` |
+| Логи | `cd /opt/onesafe && docker compose logs -f api bot` |
+| Резервная копия | `docker compose exec api python scripts/backup_db.py` → `/data/backups` в томе |
+| Снять сайт | удалить `onesafe.conf` у onestore, `nginx -t`, `nginx -s reload`; `docker compose down` в `/opt/onesafe` |
+
+Не менять `HASH_SALT` на сервере после загрузки данных — иначе заново `load_legal.py` и `seed.py`.

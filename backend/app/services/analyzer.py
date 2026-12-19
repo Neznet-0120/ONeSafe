@@ -193,6 +193,89 @@ def complaint_count(matches: Matches) -> int:
     return max(ids, len(matches.similar_reports))
 
 
+@dataclass
+class _Verdict:
+    """Risk level and summary while the rules below adjust them."""
+
+    risk: str
+    summary: str
+
+
+def _clean_flags(a: Analysis, *, lang: str, allowed: list[Chunk], used_fallback: bool) -> list[RedFlag]:
+    """One flag per code, cards masked in quotes, legal refs only from passed fragments or verified articles."""
+    flags: list[RedFlag] = []
+    seen: set[str] = set()
+    for f in a.red_flags:
+        if f.code in seen and f.code != "other":
+            continue
+        seen.add(f.code)
+        quote = mask_cards(f.quote.strip()) if f.quote and f.quote.strip() else None
+        # The fallback cites only verified law articles; model references are checked against the passed fragments.
+        ref = f.legal_ref if used_fallback else legal_index.validate_ref(f.legal_ref, allowed, lang)
+        update = {"quote": quote[:160] if quote else None, "legal_ref": ref or _law_ref(f.code, lang)}
+        if not (_readable(f.title) and _readable(f.explanation)):  # quotes may be in any script, texts not
+            update["title"], update["explanation"] = texts.flag_text(f.code, lang)
+        flags.append(f.model_copy(update=update))
+    return flags
+
+
+def _judge_input(
+    v: _Verdict, *, text: str, has_image: bool, flags: list[RedFlag], used_fallback: bool, lang: str
+) -> None:
+    """Too little text → unknown; a readable ad without red flags → low, not unknown (the model hedges)."""
+    if not has_image and len(text.strip()) < MIN_TEXT:
+        v.risk, v.summary = "unknown", texts.SUMMARIES["unknown"][lang]
+    elif v.risk == "unknown" and not flags and not used_fallback and len(text.strip()) >= READABLE_AD:
+        v.risk, v.summary = "low", texts.SUMMARIES["low"][lang]
+
+
+def _make_consistent(
+    v: _Verdict, *, flags: list[RedFlag], merged: int, identifiers: list[Identifier], model_risk: str, lang: str
+) -> None:
+    """Risk must match the flags: 2+ flags or a merged rule flag ≥ medium; prepayment to a card → high."""
+    codes = {f.code for f in flags}
+    if v.risk == "low" and (len(flags) >= 2 or merged):
+        v.risk = "medium"
+    if "prepayment" in codes and any(i.kind == "card" for i in identifiers):
+        _raise_to(v, "high")
+    # A low/unknown model summary no longer fits a raised risk level.
+    if RISK_ORDER[v.risk] > RISK_ORDER[model_risk] and model_risk in ("low", "unknown"):
+        v.summary = texts.SUMMARIES[v.risk][lang]
+
+
+def _apply_complaints(v: _Verdict, *, matches: Matches, flags: list[RedFlag], model_risk: str, lang: str) -> None:
+    """COMPLAINTS_HIGH+ distinct reporters (or similar reports) → not below high; 1–2 → not below medium.
+    The complaint is said first in the summary."""
+    n = complaint_count(matches)
+    if not n:
+        return
+    strong = n >= settings.COMPLAINTS_HIGH
+    floor = "high" if strong else "medium"
+    note = texts.MATCH_NOTE[lang] if strong else texts.MATCH_NOTE_WEAK[lang]
+    if RISK_ORDER[v.risk] < RISK_ORDER[floor]:
+        v.risk = floor
+        if model_risk in ("low", "unknown") or not flags:
+            v.summary = texts.MATCH_ADVICE[lang]
+    if note not in v.summary:
+        v.summary = f"{note} {v.summary}"
+
+
+def _raise_to(v: _Verdict, level: str) -> None:
+    if RISK_ORDER[v.risk] < RISK_ORDER[level]:
+        v.risk = level
+
+
+def _questions(a: Analysis, flags: list[RedFlag], lang: str) -> list[str]:
+    """3–5 questions: the model's, padded with templates for the found flags."""
+    questions = [q.strip() for q in a.questions if q and q.strip()][:5]
+    for q in fallback.build_questions([f.code for f in flags], lang, n=5):
+        if len(questions) >= 3:
+            break
+        if q not in questions:
+            questions.append(q)
+    return questions
+
+
 def apply_rules(
     a: Analysis,
     *,
@@ -204,90 +287,36 @@ def apply_rules(
     identifiers: list[Identifier],
     used_fallback: bool,
 ) -> Analysis:
+    """Deterministic rules on top of the model (or fallback) answer — the model never has the last word."""
     merged = 0
     if not used_fallback:
         a, merged = merge_rule_flags(a, text, lang, bool(identifiers))
-    # Red flags: one per code, cards masked in quotes, legal refs only from passed fragments.
-    allowed = chunks + [c for c in legal_index.core_chunks(lang) if c not in chunks]
-    flags: list[RedFlag] = []
-    seen: set[str] = set()
-    for f in a.red_flags:
-        if f.code in seen and f.code != "other":
-            continue
-        seen.add(f.code)
-        quote = mask_cards(f.quote.strip()) if f.quote and f.quote.strip() else None
-        # The fallback cites only verified law articles; model references are checked against the passed fragments.
-        ref = f.legal_ref if used_fallback else legal_index.validate_ref(f.legal_ref, allowed, lang)
-        if ref is None:
-            ref = _law_ref(f.code, lang)  # verified law article for no_license / bypass / paid_info
-        update = {"quote": quote[:160] if quote else None, "legal_ref": ref}
-        if not (_readable(f.title) and _readable(f.explanation)):  # quotes may be in any script, texts not
-            update["title"], update["explanation"] = texts.flag_text(f.code, lang)
-        flags.append(f.model_copy(update=update))
-    a = a.model_copy(
+    a = a.model_copy(  # model text in Arabic script is unreadable for our users → templates are used instead
         update={
-            "red_flags": flags,
             "summary": _readable(a.summary) or "",
             "suggested_reply": _readable(a.suggested_reply) or "",
             "questions": [q for q in a.questions if _readable(q)],
         }
     )
+    allowed = chunks + [c for c in legal_index.core_chunks(lang) if c not in chunks]
+    flags = _clean_flags(a, lang=lang, allowed=allowed, used_fallback=used_fallback)
 
-    risk = a.risk_level
-    summary = a.summary.strip() or texts.SUMMARIES[risk][lang]
+    model_risk = a.risk_level
+    v = _Verdict(risk=model_risk, summary=a.summary.strip() or texts.SUMMARIES[model_risk][lang])
+    _judge_input(v, text=text, has_image=has_image, flags=flags, used_fallback=used_fallback, lang=lang)
+    _make_consistent(v, flags=flags, merged=merged, identifiers=identifiers, model_risk=model_risk, lang=lang)
+    _apply_complaints(v, matches=matches, flags=flags, model_risk=model_risk, lang=lang)
 
-    # Too little text and no screenshot → unknown.
-    if not has_image and len(text.strip()) < MIN_TEXT:
-        risk, summary = "unknown", texts.SUMMARIES["unknown"][lang]
-    # A readable job ad without red flags is "low", not "unknown" (the model sometimes hedges).
-    elif risk == "unknown" and not flags and not used_fallback and len(text.strip()) >= READABLE_AD:
-        risk, summary = "low", texts.SUMMARIES["low"][lang]
-
-    # Internal consistency.
     codes = {f.code for f in flags}
-    if risk == "low" and (len(flags) >= 2 or merged):
-        risk = "medium"
-    if "prepayment" in codes and any(i.kind == "card" for i in identifiers) and RISK_ORDER[risk] < RISK_ORDER["high"]:
-        risk = "high"
-
-    # A low/unknown model summary no longer fits a raised risk level.
-    if RISK_ORDER[risk] > RISK_ORDER[a.risk_level] and a.risk_level in ("low", "unknown"):
-        summary = texts.SUMMARIES[risk][lang]
-
-    # Complaints in the DB: COMPLAINTS_HIGH+ distinct reporters → not below high; 1–2 → not below medium.
-    n = complaint_count(matches)
-    if n:
-        floor, note = (
-            ("high", texts.MATCH_NOTE[lang])
-            if n >= settings.COMPLAINTS_HIGH
-            else ("medium", texts.MATCH_NOTE_WEAK[lang])
-        )
-        if RISK_ORDER[risk] < RISK_ORDER[floor]:
-            risk = floor
-            if a.risk_level in ("low", "unknown") or not flags:
-                summary = texts.MATCH_ADVICE[lang]
-        if note not in summary:
-            summary = f"{note} {summary}"
-
-    questions = [q.strip() for q in a.questions if q and q.strip()][:5]
-    if len(questions) < 3:
-        for q in fallback.build_questions([f.code for f in flags], lang, n=5):
-            if q not in questions:
-                questions.append(q)
-            if len(questions) >= 3:
-                break
-
-    scheme = a.scheme_type or (fallback.guess_scheme(codes, text) if flags else None)
-    country = _country_code(a.country) or fallback.detect_country(text)
-
     return a.model_copy(
         update={
-            "risk_level": risk,
-            "summary": summary,
-            "questions": questions,
+            "red_flags": flags,
+            "risk_level": v.risk,
+            "summary": v.summary,
+            "questions": _questions(a, flags, lang),
             "suggested_reply": a.suggested_reply.strip() or texts.SUGGESTED_REPLY[lang],
-            "scheme_type": scheme,
-            "country": country,
+            "scheme_type": a.scheme_type or (fallback.guess_scheme(codes, text) if flags else None),
+            "country": _country_code(a.country) or fallback.detect_country(text),
         }
     )
 

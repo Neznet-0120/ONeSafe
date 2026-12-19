@@ -13,8 +13,10 @@ python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\
 pip install -r requirements.txt
 cp .env.example .env                                     # вписать GEMINI_API_KEY, ADMIN_PASSWORD, HASH_SALT
 python scripts/load_legal.py && python scripts/seed.py
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+python scripts/serve.py                                  # API + Telegram-бот, перезапуск при падении, Ctrl+C — стоп
 ```
+
+Для разработки вместо `serve.py`: `uvicorn app.main:app --reload --port 8000` (и при желании `python -m bot` во втором терминале).
 
 Проверка без фронтенда:
 
@@ -25,7 +27,26 @@ curl -s -X POST localhost:8000/api/reports -H "Content-Type: application/json" -
 curl -s "localhost:8000/api/identifier?value=%2B992901234567"
 ```
 
-Тесты: `pytest` (38 тестов; нейросеть в тестах отключена или подменена).
+Тесты и проверки (то же запускает GitHub Actions на каждый push в `backend/`, см. `.github/workflows/backend.yml`):
+
+```bash
+pip install -r requirements-dev.txt
+pytest -q                      # 74 теста; без сети и ключей: Gemini отключён или подменён, Telegram — фейк
+ruff check . && ruff format --check .
+```
+
+## Надёжность и эксплуатация
+
+| Что | Как |
+|---|---|
+| Запуск одной командой | `python scripts/serve.py [--port 8000] [--no-bot]` — API и бот, автоперезапуск упавшего процесса (паузы 1→30 с) |
+| Состояние | `GET /api/health`: `ok` (БД отвечает и правовая база загружена), `db`, `legal_chunks`, `reports_indexed`, `llm_state` (`ok` / `cooling_down` / `disabled`), `llm_models`, `last_llm_ok_at` |
+| Резервная копия | `python scripts/backup_db.py [--keep 10]` → `backups/` (безопасно при работающем сервере; восстановление — остановить сервер и скопировать файл на место `onesafe.db`) |
+| Нагрузка | `python scripts/loadtest.py --base http://localhost:8766 --users 30 --seconds 30 [--reports]` — на тестовой БД и с `LLM_DISABLED=1`. Без ИИ: ~160 запросов/с, p95 ≤ 20 мс, 0 ошибок. Узкое место на демо — квота Gemini |
+| Записи в БД | только через `app.db.transaction()`: запись целиком или откат; лимит жалоб с IP проверяется в той же транзакции |
+| Сбои Gemini | цепочка моделей; таймаут одного запроса не отключает ИИ для всех (нужно 2 подряд); нет сети/ключа — rule-based ответ, ИИ пропускается 45 с |
+| Секреты | при старте предупреждение, если `ADMIN_PASSWORD` / `HASH_SALT` — значения из примера. Смена `HASH_SALT` делает старые хэши номеров бесполезными → `seed.py` заново |
+| Зависимости | `requirements.txt` закреплён на проверенных версиях; обновлять осознанно: поменять версию → `pytest` → коммит |
 
 > Ключ получили позже, чем запустили `load_legal.py`/`seed.py`? Ничего делать не нужно — при старте сервер сам досчитает недостающие эмбеддинги.
 

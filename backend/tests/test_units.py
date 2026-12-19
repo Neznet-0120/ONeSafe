@@ -108,3 +108,24 @@ def test_inline_schema_keeps_fields_named_title():
         assert "title" not in s  # metadata title removed at top level
     flag = inline_schema(Analysis)["properties"]["red_flags"]["items"]
     assert "title" in flag["properties"]
+
+
+def test_backup_is_consistent_and_rotated(tmp_path):
+    import sqlite3
+
+    from scripts.backup_db import backup
+
+    src = tmp_path / "onesafe.db"
+    with sqlite3.connect(src) as c:
+        c.execute("CREATE TABLE t (x INTEGER)")
+        c.executemany("INSERT INTO t VALUES (?)", [(i,) for i in range(100)])
+    out = tmp_path / "backups"
+    made = []
+    for _ in range(3):
+        made.append(backup(src, out, keep=2))
+        import time
+
+        time.sleep(1.1)  # file names have one-second resolution
+    assert len(list(out.glob("onesafe-*.db"))) == 2 and not made[0].exists()
+    with sqlite3.connect(made[-1]) as c:
+        assert c.execute("SELECT COUNT(*) FROM t").fetchone()[0] == 100

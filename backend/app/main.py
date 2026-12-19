@@ -65,6 +65,8 @@ async def lifespan(app: FastAPI):
     await init_db(settings.DB_PATH)
     await report_index.load()
     await legal_index.load()
+    if not legal_index.chunks:
+        log.warning("Legal base is EMPTY: legal references and RAG are off. Run: python scripts/load_legal.py")
     log.info(
         "LLM %s (model=%s, embeddings=%s)",
         "enabled" if llm.enabled else "DISABLED — rule-based fallback only",

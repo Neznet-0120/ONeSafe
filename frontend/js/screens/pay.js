@@ -1,32 +1,48 @@
-// #/pay — проверка перед оплатой: ситуация (4 вопроса) + номер карты/телефона → вердикт (POST /api/pay-check).
+// #/pay — проверка перед оплатой: 4 вопроса по одному на экран + номер карты/телефона → вердикт (POST /api/pay-check).
 // Номер — только один из сигналов: мошенники меняют карты за минуту, поэтому «жалоб нет» ≠ «безопасно».
 
-import { t, getLang } from '../i18n.js';
+import { t, getLang, has } from '../i18n.js';
 import { h, icon, loadingView, errorView, isAbort, pageHead, plural, formatDate, schemeLabel, RISK_ICONS, riskLevel } from '../ui.js';
 import { payCheck } from '../api.js';
 import { loadCountries } from '../countries.js';
 
+// Один вопрос на экран: крупные варианты с иконкой, нажал — следующий шаг (низкая цифровая грамотность).
 const QUESTIONS = [
-  { name: 'pay_to', options: ['personal_card', 'company_account', 'cash', 'unknown'] },
-  { name: 'purpose', options: ['job_place', 'visa', 'ticket', 'medical', 'documents', 'other'] },
-  { name: 'contract', options: ['yes', 'no'] },
-  { name: 'license', options: ['yes', 'no', 'unknown'] }
+  { name: 'pay_to', options: [['personal_card', '💳'], ['company_account', '🏢'], ['cash', '💵'], ['unknown', '❓']] },
+  { name: 'purpose', options: [['job_place', '🧰'], ['visa', '🛂'], ['ticket', '✈️'], ['medical', '🩺'], ['documents', '📄'], ['other', '➕']] },
+  { name: 'contract', options: [['yes', '✅'], ['no', '❌']] },
+  { name: 'license', options: [['yes', '✅'], ['no', '❌'], ['unknown', '❓']] }
 ];
+const LAST_STEP = QUESTIONS.length; // номер карты + необязательные детали
 const SIGNAL_BORDER = { high: 'high', medium: 'medium', info: 'unknown' };
 
-// Ответы живут, пока открыто приложение: можно вернуться с экрана «Проверить» и не отвечать заново.
-const draft = { value: '', country: '', agency: '', pay_to: '', purpose: '', contract: '', license: '' };
+// Ответы живут, пока открыто приложение: можно сходить на «Проверить» и вернуться.
+const draft = { step: 0, value: '', country: '', agency: '', pay_to: '', purpose: '', contract: '', license: '' };
 
-function choiceGroup(q) {
-  const legendId = `pay-q-${q.name}`;
-  return h('fieldset', { class: 'field choice-field' },
-    h('legend', { id: legendId, class: 'field-label', text: t(`pay.q.${q.name}`) }),
-    h('div', { class: 'choice-group', role: 'radiogroup', 'aria-labelledby': legendId }, q.options.map((value) => {
-      const id = `pay-${q.name}-${value}`;
-      const radio = h('input', { type: 'radio', name: `pay-${q.name}`, id, value, checked: draft[q.name] === value });
-      radio.addEventListener('change', () => { if (radio.checked) draft[q.name] = value; });
-      return h('span', { class: 'choice' }, radio, h('label', { for: id, text: t(`pay.a.${q.name}.${value}`) }));
-    })));
+function resetDraft() {
+  Object.assign(draft, { step: 0, value: '', country: '', agency: '', pay_to: '', purpose: '', contract: '', license: '' });
+}
+
+function progress(step) {
+  const total = QUESTIONS.length + 1;
+  return h('div', { class: 'wizard-progress' },
+    h('p', { class: 'wizard-count', text: t('pay.step', { n: step + 1, total }) }),
+    h('div', { class: 'wizard-bar', role: 'progressbar', 'aria-valuemin': 1, 'aria-valuemax': total, 'aria-valuenow': step + 1 },
+      h('span', { style: `width:${Math.round(((step + 1) / total) * 100)}%` })));
+}
+
+function optionButton(q, value, emoji, onPick) {
+  const hintKey = `pay.h.${q.name}.${value}`;
+  const selected = draft[q.name] === value;
+  return h('button', {
+    class: `option-btn${selected ? ' is-selected' : ''}`, type: 'button', role: 'radio',
+    'aria-checked': selected ? 'true' : 'false', onclick: () => onPick(value)
+  },
+    h('span', { class: 'option-emoji', 'aria-hidden': 'true', text: emoji }),
+    h('span', { class: 'option-text' },
+      h('span', { class: 'option-label', text: t(`pay.a.${q.name}.${value}`) }),
+      has(hintKey) ? h('span', { class: 'option-hint', text: t(hintKey) }) : null),
+    icon('chevron', 'icon option-chevron'));
 }
 
 function signalCard(s) {
@@ -78,33 +94,92 @@ function resultView(res) {
 }
 
 export function render(root, params, ctx) {
-  const resultBox = h('div', { class: 'pay-result', 'aria-live': 'polite' });
-  const inputEl = h('input', {
-    id: 'pay-input', class: 'input-lg mono', type: 'text', inputmode: 'tel', autocomplete: 'off',
-    placeholder: t('pay.placeholder'), 'aria-describedby': 'pay-hint'
-  });
-  inputEl.value = draft.value;
-  inputEl.addEventListener('input', () => { draft.value = inputEl.value; });
-
-  const countryEl = h('select', { id: 'pay-country', class: 'input' },
-    h('option', { value: '', text: t('pay.country_none') }));
-  countryEl.addEventListener('change', () => { draft.country = countryEl.value; });
-  const agencyEl = h('input', {
-    id: 'pay-agency', class: 'input', type: 'text', autocomplete: 'off', maxlength: 200,
-    placeholder: t('pay.agency_placeholder')
-  });
-  agencyEl.value = draft.agency;
-  agencyEl.addEventListener('input', () => { draft.agency = agencyEl.value; });
-
-  loadCountries(getLang(), ctx.signal).then(({ data }) => {
-    if (!ctx.alive()) return;
-    countryEl.append(...data.map((c) => h('option', { value: c.code, text: `${c.flag || ''} ${c.name}`.trim() })));
-    countryEl.value = draft.country;
-  }).catch(() => { /* без списка стран — вопрос просто необязательный */ });
-
+  const stage = h('div', { class: 'pay-stage', 'aria-live': 'polite' });
   let controller = null;
 
-  async function run(e) {
+  function go(step) {
+    draft.step = Math.max(0, Math.min(LAST_STEP, step));
+    draw();
+    const head = stage.querySelector('.wizard-question');
+    if (head) head.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function nav(step, { skip = true } = {}) {
+    return h('div', { class: 'wizard-nav' },
+      step > 0
+        ? h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => go(step - 1) }, icon('back'), h('span', { text: t('common.back') }))
+        : h('span'),
+      skip ? h('button', {
+        class: 'link-btn', type: 'button', text: t('pay.skip'),
+        onclick: () => { draft[QUESTIONS[step].name] = ''; go(step + 1); }
+      }) : null);
+  }
+
+  function questionStep(step) {
+    const q = QUESTIONS[step];
+    return h('section', { class: 'wizard-step block fade-in' },
+      progress(step),
+      h('h2', { class: 'wizard-question', tabindex: '-1', text: t(`pay.q.${q.name}`) }),
+      h('div', { class: `option-list${q.options.length > 3 ? ' wide' : ''}`, role: 'radiogroup', 'aria-label': t(`pay.q.${q.name}`) },
+        q.options.map(([value, emoji]) => optionButton(q, value, emoji, (v) => { draft[q.name] = v; go(step + 1); }))),
+      nav(step));
+  }
+
+  function answersSummary() {
+    const rows = QUESTIONS.filter((q) => draft[q.name]).map((q) => {
+      const i = QUESTIONS.indexOf(q);
+      return h('li', null,
+        h('span', { class: 'answer-q', text: t(`pay.short.${q.name}`) }),
+        h('span', { class: 'answer-a', text: t(`pay.a.${q.name}.${draft[q.name]}`) }),
+        h('button', { class: 'link-btn', type: 'button', text: t('pay.change'), onclick: () => go(i) }));
+    });
+    return rows.length ? h('ul', { class: 'answer-list' }, rows) : null;
+  }
+
+  function lastStep() {
+    const inputEl = h('input', {
+      id: 'pay-input', class: 'input-lg mono', type: 'text', inputmode: 'tel', autocomplete: 'off',
+      placeholder: t('pay.placeholder'), 'aria-describedby': 'pay-hint'
+    });
+    inputEl.value = draft.value;
+    inputEl.addEventListener('input', () => { draft.value = inputEl.value; });
+
+    const countryEl = h('select', { id: 'pay-country' }, h('option', { value: '', text: t('pay.country_none') }));
+    countryEl.addEventListener('change', () => { draft.country = countryEl.value; });
+    loadCountries(getLang(), ctx.signal).then(({ data }) => {
+      if (!ctx.alive()) return;
+      countryEl.append(...data.map((c) => h('option', { value: c.code, text: `${c.flag || ''} ${c.name}`.trim() })));
+      countryEl.value = draft.country;
+    }).catch(() => { /* без списка стран поле просто пустое */ });
+
+    const agencyEl = h('input', {
+      id: 'pay-agency', type: 'text', autocomplete: 'off', maxlength: 200, placeholder: t('pay.agency_placeholder')
+    });
+    agencyEl.value = draft.agency;
+    agencyEl.addEventListener('input', () => { draft.agency = agencyEl.value; });
+
+    const message = h('div', { class: 'pay-message', 'aria-live': 'polite' });
+    const more = h('details', { class: 'more-details', open: !!(draft.country || draft.agency) },
+      h('summary', { text: t('pay.more_details') }),
+      h('div', { class: 'field' }, h('label', { for: 'pay-country', text: t('pay.country_label') }), countryEl),
+      h('div', { class: 'field' }, h('label', { for: 'pay-agency', text: t('pay.agency_label') }), agencyEl));
+
+    return h('form', { class: 'wizard-step block form fade-in', novalidate: true, onsubmit: (e) => run(e, message) },
+      progress(LAST_STEP),
+      h('h2', { class: 'wizard-question', tabindex: '-1', text: t('pay.q.value') }),
+      h('div', { class: 'field' },
+        h('label', { class: 'visually-hidden', for: 'pay-input', text: t('pay.label') }),
+        h('p', { class: 'field-hint', id: 'pay-hint', text: t('pay.hint') }),
+        inputEl),
+      more,
+      answersSummary(),
+      message,
+      h('button', { class: 'btn btn-primary btn-block btn-lg', type: 'submit' }, icon('check'), h('span', { text: t('pay.button') })),
+      nav(LAST_STEP, { skip: false }));
+  }
+
+  async function run(e, message) {
     if (e) e.preventDefault();
     const body = {
       value: draft.value.trim() || null,
@@ -116,46 +191,38 @@ export function render(root, params, ctx) {
       agency: draft.agency.trim() || null,
       lang: getLang()
     };
-    const answered = body.value || body.agency || QUESTIONS.some((q) => draft[q.name]);
-    if (!answered) {
-      resultBox.replaceChildren(h('p', { class: 'inline-hint', role: 'alert', text: t('pay.empty') }));
-      inputEl.focus();
+    if (!(body.value || body.agency || QUESTIONS.some((q) => draft[q.name]))) {
+      message.replaceChildren(h('p', { class: 'inline-hint', role: 'alert', text: t('pay.empty') }));
       return;
     }
     if (controller) controller.abort();
     controller = new AbortController();
     const own = controller;
     ctx.signal.addEventListener('abort', () => own.abort(), { once: true });
-    resultBox.replaceChildren(loadingView('pay.loading'));
-    resultBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    stage.replaceChildren(loadingView('pay.loading'));
     try {
       const res = await payCheck(body, { signal: own.signal });
       if (!ctx.alive() || own !== controller) return;
-      resultBox.replaceChildren(resultView(res));
-      resultBox.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      stage.replaceChildren(resultView(res),
+        h('div', { class: 'wizard-nav' },
+          h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => go(LAST_STEP) }, icon('back'), h('span', { text: t('pay.edit_answers') })),
+          h('button', { class: 'link-btn', type: 'button', text: t('pay.start_over'), onclick: () => { resetDraft(); go(0); } })));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       if (isAbort(err) || !ctx.alive()) return;
-      resultBox.replaceChildren(errorView(err, () => run()));
+      stage.replaceChildren(errorView(err, () => go(LAST_STEP)));
     }
+  }
+
+  function draw() {
+    stage.replaceChildren(draft.step < LAST_STEP ? questionStep(draft.step) : lastStep());
   }
 
   root.append(h('div', { class: 'pay-screen' },
     pageHead({ title: t('pay.title'), lead: t('pay.lead'), backHref: '#/more' }),
+    stage,
     h('div', { class: 'reminder' },
       h('span', { class: 'icon-tile' }, icon('card')),
-      h('p', { text: t('pay.reminder') })),
-    h('form', { class: 'form block pay-form', novalidate: true, onsubmit: run },
-      ...QUESTIONS.map(choiceGroup),
-      h('div', { class: 'field' },
-        h('label', { for: 'pay-input', text: t('pay.label') }),
-        h('p', { class: 'field-hint', id: 'pay-hint', text: t('pay.hint') }),
-        inputEl),
-      h('div', { class: 'field' },
-        h('label', { for: 'pay-country', text: t('pay.country_label') }),
-        countryEl),
-      h('div', { class: 'field' },
-        h('label', { for: 'pay-agency', text: t('pay.agency_label') }),
-        agencyEl),
-      h('button', { class: 'btn btn-primary btn-block btn-lg', type: 'submit' }, icon('check'), h('span', { text: t('pay.button') }))),
-    resultBox));
+      h('p', { text: t('pay.reminder') }))));
+  draw();
 }

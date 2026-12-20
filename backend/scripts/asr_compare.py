@@ -54,7 +54,8 @@ GEMINI_NEW_PROMPT = """Ты расшифровываешь голосовое с
 
 Правила:
 - Записывай ТОЛЬКО то, что действительно звучит в записи. Список слов выше — лишь подсказка, как правильно писать услышанное; никогда не добавляй слова и фразы, которых нет в записи.
-- Если в записи нет речи (тишина, гудок, музыка, шум) — верни ровно: [нет речи]
+- Ответ [нет речи] — только если в записи вообще нет человеческого голоса (тишина, гудок, музыка). Если голос есть, даже тихий или с шумом, — запиши всё, что можно разобрать.
+- Особенно точно записывай числа: номер телефона цифра за цифрой (+992 93 …), суммы (85 тысяч → 85 тысяч, 1500 долларов → 1500 долларов). Не округляй и не угадывай цифры.
 - Пиши дословно. Таджикские слова — таджикской кириллицей с буквами ҳ қ ҷ ғ ӯ ӣ; русские слова — по-русски. Не переводи и не «превращай» таджикскую речь в похожие русские слова.
 - Числа пиши цифрами (3000, +992 93 …).
 - Неразборчивое место отметь [неразборчиво], не выдумывай.
@@ -70,6 +71,7 @@ class Row:
     error: str | None = None
     wer: float | None = None
     cer: float | None = None
+    nums: float | None = None  # share of the reference numbers (amounts, phone) heard exactly
 
 
 # ---------------------------------------------------------------- metrics
@@ -90,6 +92,20 @@ def _edits(a: list, b: list) -> int:
             cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x != y)))
         prev = cur
     return prev[-1]
+
+
+def numbers(s: str) -> list[str]:
+    """Numbers as digit strings: '+992 93 555 66 70' → one number, '1.500' / '1 500' → '1500'."""
+    s = re.sub(r"(?<=\d)[\s.,](?=\d)", "", s)
+    return re.findall(r"\d+", s)
+
+
+def number_score(ref: str, hyp: str) -> float | None:
+    want = numbers(ref)
+    if not want:
+        return None
+    have = numbers(hyp)
+    return round(sum(1 for n in want if n in have) / len(want), 2)
 
 
 def error_rates(ref: str, hyp: str) -> tuple[float, float]:
@@ -215,6 +231,8 @@ async def run(folder: Path, only: set[str] | None) -> list[Row]:
         for f in files:
             data, mime = f.read_bytes(), AUDIO_EXT[f.suffix.lower()]
             ref_file = f.with_suffix(".txt")
+            if not ref_file.exists():  # 01.ogg ↔ 01_tg_toza_maskav.txt
+                ref_file = next(iter(sorted(folder.glob(f"{f.stem}_*.txt"))), ref_file)
             ref = ref_file.read_text(encoding="utf-8").strip() if ref_file.exists() else None
             print(f"── {f.name}" + (f"\n   сказано: {ref}" if ref else ""))
             for name, fn in provs:
@@ -226,8 +244,10 @@ async def run(folder: Path, only: set[str] | None) -> list[Row]:
                 row = Row(f.name, name, text, round(time.monotonic() - t0, 1), err)
                 if ref and not err:
                     row.wer, row.cer = error_rates(ref, text)
+                    row.nums = number_score(ref, text)
                 rows.append(row)
                 score = f" WER {row.wer:.0%} CER {row.cer:.0%}" if row.wer is not None else ""
+                score += f" числа {row.nums:.0%}" if row.nums is not None else ""
                 print(f"   {name:<34} {row.seconds:>5}s{score}  {err or text}")
             print()
     return rows
@@ -238,14 +258,16 @@ def report(rows: list[Row], folder: Path) -> None:
         json.dumps([asdict(r) for r in rows], ensure_ascii=False, indent=2), encoding="utf-8"
     )
     lines = ["# Сравнение распознавания речи", "", "## Итог (средние по записям с эталонным текстом)", "",
-             "| Сервис | WER | CER | Время, с | Ошибок |", "|---|---|---|---|---|"]  # fmt: skip
+             "| Сервис | WER | CER | Числа | Время, с | Ошибок |", "|---|---|---|---|---|---|"]  # fmt: skip
     for name in dict.fromkeys(r.provider for r in rows):
         rs = [r for r in rows if r.provider == name]
         scored = [r for r in rs if r.wer is not None]
         wer = f"{sum(r.wer for r in scored) / len(scored):.0%}" if scored else "—"
         cer = f"{sum(r.cer for r in scored) / len(scored):.0%}" if scored else "—"
+        numd = [r for r in scored if r.nums is not None]
+        nums = f"{sum(r.nums for r in numd) / len(numd):.0%}" if numd else "—"
         secs = sum(r.seconds for r in rs) / len(rs)
-        lines.append(f"| {name} | {wer} | {cer} | {secs:.1f} | {sum(1 for r in rs if r.error)} |")
+        lines.append(f"| {name} | {wer} | {cer} | {nums} | {secs:.1f} | {sum(1 for r in rs if r.error)} |")
     lines += ["", "## По записям", ""]
     for fname in dict.fromkeys(r.file for r in rows):
         lines += [f"### {fname}", "", "| Сервис | WER | Текст |", "|---|---|---|"]

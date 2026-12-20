@@ -119,6 +119,28 @@ def signal_lines(signals: list[dict], *, skip: tuple[str, ...] = (), limit: int 
     return out
 
 
+def web_message(res: dict, lang: str) -> str:
+    """Internet check: raised risk first, then findings with their source links."""
+    parts = [t("web_title", lang)]
+    risk = res.get("risk_level") or "unknown"
+    if res.get("raised") and risk in ("high", "medium"):
+        parts.append(t("web_raised", lang, icon=RISK_ICON[risk], word=t(f"risk_word_{risk}", lang)))
+    parts.append(escape(res.get("summary") or ""))
+    for f in (res.get("findings") or [])[:6]:
+        line = f"{SIGNAL_ICON.get(f['level'], '•')} {escape(short(f['text'], 300))}"
+        links = [
+            f'<a href="{escape(s["url"], quote=True)}">{escape(s["title"])}</a>'
+            for s in (f.get("sources") or [])[:2]
+            if str(s.get("url", "")).startswith("https://") or str(s.get("url", "")).startswith("http://")
+        ]
+        if links:
+            line += "\n   ↳ " + ", ".join(links)
+        parts.append(line)
+    if res.get("searched"):
+        parts.append(f"<i>{escape(t('web_searched', lang, what=', '.join(res['searched'][:5])))}</i>")
+    return "\n\n".join(p for p in parts if p)
+
+
 def identifier_message(info: dict, lang: str) -> str:
     """Complaint count first, then what else we know (links, lookups, card). Never "safe" for zero reports."""
     count = info.get("reports_count", 0)

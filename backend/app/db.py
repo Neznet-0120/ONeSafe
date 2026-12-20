@@ -70,6 +70,15 @@ CREATE INDEX IF NOT EXISTS idx_lookups_hash ON identifier_lookups(value_hash, cr
 CREATE INDEX IF NOT EXISTS idx_lookups_created ON identifier_lookups(created_at);
 CREATE INDEX IF NOT EXISTS idx_identifiers_report ON identifiers(report_id);
 
+-- Internet check of a saved check (web search, domain age, Telegram page). Cached; one row per check.
+CREATE TABLE IF NOT EXISTS web_checks (
+    check_id INTEGER NOT NULL REFERENCES checks(id),
+    lang TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    result_json TEXT NOT NULL,
+    PRIMARY KEY (check_id, lang)
+);
+
 CREATE TABLE IF NOT EXISTS legal_chunks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     doc_key TEXT NOT NULL,             -- law / agreement id, used for labels

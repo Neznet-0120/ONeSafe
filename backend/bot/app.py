@@ -283,6 +283,56 @@ class OneSafeBot:
             chat_id, lang, lambda: self.api.check(uid, lang, text=text), lambda res: fmt.check_message(res, lang)
         )
         self._remember_check(uid, said or text, res)
+        await self.web_followup(chat_id, uid, lang, res)
+
+    async def web_followup(self, chat_id: int, uid: str, lang: str, res: dict | None) -> None:
+        """After the verdict: look the contacts and the company up online and add what was found."""
+        if not res or res.get("check_id") is None or res.get("topic") == "not_job":
+            return
+        mid = None
+        try:
+            mid = (await self.tg.send(chat_id, t("web_checking", lang))).get("message_id")
+        except (TelegramError, AttributeError):
+            pass
+        typing = asyncio.create_task(self._keep_typing(chat_id))
+        try:
+            web = await self.api.web(uid, lang, res["check_id"])
+        except ApiError as exc:
+            log.info("web check failed: %s", exc.status)
+            web = None
+        finally:
+            typing.cancel()
+        # Nothing to show: nothing to look up, or search was down and the quick checks found nothing.
+        if (
+            not web
+            or web.get("status") == "nothing_to_check"
+            or (web.get("status") != "done" and not web.get("findings"))
+        ):
+            if mid:
+                try:
+                    await self.tg.call("deleteMessage", chat_id=chat_id, message_id=mid)
+                except TelegramError:
+                    pass
+            return
+        text = fmt.web_message(web, lang)
+        note = f"[Проверка в интернете: {web.get('summary') or ''} " + "; ".join(
+            f["text"] for f in (web.get("findings") or [])[:4]
+        )
+        self._remember(uid, {"role": "bot", "text": note[:1500] + "]"})
+        if mid:
+            try:
+                await self.tg.call(
+                    "editMessageText",
+                    chat_id=chat_id,
+                    message_id=mid,
+                    text=text[:4096],
+                    parse_mode="HTML",
+                    link_preview_options={"is_disabled": True},
+                )
+                return
+            except TelegramError as exc:
+                log.info("Edit failed (%s); sending a new message", exc)
+        await self.tg.send(chat_id, text)
 
     async def check_photo(self, chat_id: int, uid: str, lang: str, msg: dict, caption: str) -> None:
         if "photo" in msg:
@@ -307,6 +357,7 @@ class OneSafeBot:
             chat_id, lang, lambda: self.api.check(uid, lang, text=caption or None, image=(data, mime)), render
         )
         self._remember_check(uid, caption or "[скриншот]", res)
+        await self.web_followup(chat_id, uid, lang, res)
 
     async def check_voice(self, chat_id: int, uid: str, lang: str, msg: dict) -> None:
         media = msg.get("voice") or msg.get("audio")
@@ -322,6 +373,7 @@ class OneSafeBot:
             voice=True,
         )
         self._remember_check(uid, (res or {}).get("extracted_text") or "[голосовое сообщение]", res)
+        await self.web_followup(chat_id, uid, lang, res)
 
     async def check_identifier(self, chat_id: int, uid: str, lang: str, value: str, *, quiet: bool) -> bool:
         """True if answered. quiet: not an identifier → say nothing (caller runs a full check)."""

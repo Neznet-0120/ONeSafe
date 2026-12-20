@@ -466,3 +466,33 @@ class ChatOut(BaseModel):
     check: CheckResult | None = None  # run_check and intent=check
     number: IdentifierInfo | None = None  # run_check and intent=number
     fallback: bool = False
+
+
+# ---------------------------------------------------------------- internet check
+
+
+class WebSource(BaseModel):
+    title: str  # usually the site's domain
+    url: str
+
+
+class WebFinding(BaseModel):
+    kind: Literal["web", "domain", "telegram", "safe_browsing"]
+    level: Literal["high", "medium", "info"]
+    text: str
+    sources: list[WebSource] = []
+
+
+class WebCheck(BaseModel):
+    check_id: int
+    created_at: str
+    # done: searched; partial: Google search was unavailable, only the free checks ran;
+    # nothing_to_check: no contacts, company or site in the text (or not a job offer).
+    status: Literal["done", "partial", "nothing_to_check"]
+    risk_level: RiskLevel  # the check's risk, raised by what was found (never lowered)
+    raised: bool  # risk_level is higher than the check's own
+    summary: str
+    findings: list[WebFinding]
+    searched: list[str] = []  # what was looked up: sites, @names, phones (cards never)
+    search_queries: list[str] = []  # Google queries; show them as links (Google Search grounding terms)
+    search_entry_point_html: str | None = None  # Google's search-suggestions chip, to render as is in the app

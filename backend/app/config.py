@@ -86,6 +86,13 @@ class Settings:
     LOOKUPS_WINDOW_DAYS: int = field(default_factory=lambda: int(_env("LOOKUPS_WINDOW_DAYS", "7")))
     LOOKUPS_KEEP_DAYS: int = field(default_factory=lambda: int(_env("LOOKUPS_KEEP_DAYS", "30")))
     # Licensed recruitment agencies (official list; empty until loaded with scripts/load_agencies.py).
+    # Internet check: Google Search through Gemini, domain age (RDAP / WHOIS), Telegram page, Safe Browsing.
+    WEB_CHECK_ENABLED: bool = field(default_factory=lambda: _env("WEB_CHECK_ENABLED", "1") not in ("0", "false", ""))
+    WEB_CHECK_TIMEOUT_S: float = field(default_factory=lambda: float(_env("WEB_CHECK_TIMEOUT_S", "40")))
+    SAFE_BROWSING_KEY: str = field(default_factory=lambda: _env("SAFE_BROWSING_KEY", ""))
+    # Web search: Tavily (free 1000 searches / month) + Gemini reads the results; without the key — Gemini's own
+    # Google Search grounding (works only on a paid Gemini plan).
+    TAVILY_API_KEY: str = field(default_factory=lambda: _env("TAVILY_API_KEY", ""))
     AGENCIES_PATH: Path = field(default_factory=lambda: _path(_env("AGENCIES_PATH", "./data/agencies.json")))
     # Partner API for banks / authorities: "name:key,name2:key2". Empty = partner API off.
     PARTNER_KEYS: dict[str, str] = field(

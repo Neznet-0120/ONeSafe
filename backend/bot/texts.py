@@ -86,6 +86,24 @@ T: dict[str, dict[str, str]] = {
         "ru": "⚪ <b>МАЛО ДАННЫХ</b>\nПришлите полный текст объявления или его фото.",
         "en": "⚪ <b>NOT ENOUGH INFO</b>\nSend the full text of the offer or a photo of it.",
     },
+    "web_checking": {
+        "tg": "🔎 Дар интернет месанҷам… (то 30 сония)",
+        "ru": "🔎 Проверяю в интернете… (до 30 секунд)",
+        "en": "🔎 Checking online… (up to 30 seconds)",
+    },
+    "web_title": {
+        "tg": "🔎 <b>Санҷиш дар интернет</b>",
+        "ru": "🔎 <b>Проверка в интернете</b>",
+        "en": "🔎 <b>Online check</b>",
+    },
+    "web_raised": {
+        "tg": "⬆️ Хатар баланд шуд: {icon} <b>{word}</b>",
+        "ru": "⬆️ Риск повышен: {icon} <b>{word}</b>",
+        "en": "⬆️ Risk raised: {icon} <b>{word}</b>",
+    },
+    "risk_word_high": {"tg": "БАЛАНД", "ru": "ВЫСОКИЙ", "en": "HIGH"},
+    "risk_word_medium": {"tg": "МИЁНА", "ru": "СРЕДНИЙ", "en": "MEDIUM"},
+    "web_searched": {"tg": "Санҷидам: {what}", "ru": "Проверил: {what}", "en": "Checked: {what}"},
     "head_not_job": {
         "tg": "ℹ️ <b>ИН ЭЪЛОНИ КОР НЕСТ</b>",
         "ru": "ℹ️ <b>ЭТО НЕ ВАКАНСИЯ</b>",

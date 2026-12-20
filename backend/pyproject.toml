@@ -18,6 +18,7 @@ ignore = [
 # Files that are mostly user-facing texts and keyword patterns: wrapping them hurts readability.
 "app/services/texts.py" = ["E501"]
 "app/services/pay_texts.py" = ["E501"]
+"app/services/web_texts.py" = ["E501"]
 "app/services/fallback.py" = ["E501"]
 "app/services/simulator.py" = ["E501"]
 "bot/texts.py" = ["E501"]

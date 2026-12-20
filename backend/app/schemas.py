@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Lang = Literal["tg", "ru", "en"]
 RiskLevel = Literal["low", "medium", "high", "unknown"]
@@ -439,17 +439,30 @@ class Health(BaseModel):
 
 class ChatTurn(BaseModel):
     role: Literal["user", "bot"]
-    text: str = Field(min_length=1, max_length=4000)
+    text: str = Field("", max_length=4000)
+    # A bot turn that showed a check result: the server puts that verdict into the context by itself.
+    check_id: int | None = None
+
+    @model_validator(mode="after")
+    def _not_empty(self):
+        if not self.text.strip() and self.check_id is None:
+            raise ValueError("text or check_id is required")
+        return self
 
 
 class ChatIn(BaseModel):
     messages: list[ChatTurn] = Field(min_length=1, max_length=12)  # oldest first, last one is the user's
     lang: Lang = "tg"
+    # true (the app): when the message is a job offer or a number, run the check here and return it.
+    run_check: bool = False
 
 
 class ChatOut(BaseModel):
-    intent: Literal["chat", "check"]
+    intent: Literal["chat", "check", "number"]
     reply: str
     reply_lang: Lang
     ad_text: str | None = None  # intent=check: the job offer to analyse
+    value: str | None = None  # intent=number: the phone / card / @name / link to look up
+    check: CheckResult | None = None  # run_check and intent=check
+    number: IdentifierInfo | None = None  # run_check and intent=number
     fallback: bool = False

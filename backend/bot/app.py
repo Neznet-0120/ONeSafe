@@ -266,6 +266,10 @@ class OneSafeBot:
         except ApiError as exc:
             log.info("chat failed (%s); checking the text instead", exc.status)
             return await self.check_text(chat_id, uid, lang, text)
+        if res.get("intent") == "number":
+            if await self.check_identifier(chat_id, uid, lang, res.get("value") or text, quiet=True):
+                return
+            return await self.check_text(chat_id, uid, lang, text)
         if res.get("intent") == "check":
             return await self.check_text(chat_id, uid, lang, res.get("ad_text") or text, said=text)
         reply = (res.get("reply") or "").strip()

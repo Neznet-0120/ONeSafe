@@ -106,3 +106,72 @@ def test_llm_failure_falls_back_to_rules(monkeypatch):
     monkeypatch.setattr(type(chat.llm), "available", property(lambda self: True))
     res = asyncio.run(chat.reply([ChatTurn(role="user", text="салом")], "tg"))
     assert res.fallback is True and res.reply == chat.TEMPLATES["greet"]["tg"]
+
+
+# ---------------------------------------------------------------- the app: run_check
+
+
+def app_chat(client, messages, lang="ru"):
+    return client.post("/api/chat", json={"messages": messages, "lang": lang, "run_check": True})
+
+
+def test_app_offer_is_checked_in_the_same_call(client):
+    text = "Работа в Москве на складе, 150 000 руб, оформление 3000 сомони на карту, договор на месте"
+    d = app_chat(client, [{"role": "user", "text": text}]).json()
+    assert d["intent"] == "check" and d["reply"] == chat.TEMPLATES["checked"]["ru"]
+    assert d["check"]["risk_level"] == "high" and d["check"]["check_id"] > 0
+    assert client.get(f"/api/checks/{d['check']['check_id']}").status_code == 200  # saved like any check
+
+
+def test_app_small_talk_has_no_check(client):
+    d = app_chat(client, [{"role": "user", "text": "салом брат чи хел"}], lang="tg").json()
+    assert d["intent"] == "chat" and d["check"] is None and d["number"] is None
+
+
+def test_app_bare_number_is_looked_up(client):
+    d = app_chat(client, [{"role": "user", "text": "+992 93 444 55 66"}]).json()
+    assert d["intent"] == "number" and d["reply"] == chat.TEMPLATES["number_checked"]["ru"]
+    assert d["number"]["reports_count"] == 0 and d["check"] is None
+
+
+def test_without_run_check_nothing_is_run(client):
+    d = post(client, "+992 93 444 55 66", lang="ru").json()
+    assert d["intent"] == "number" and d["value"] == "+992 93 444 55 66" and d["number"] is None
+
+
+def test_long_text_skips_the_chat_model(client, monkeypatch):
+    async def boom(*a, **kw):
+        raise AssertionError("chat model must not be called")
+
+    monkeypatch.setattr(chat, "llm_reply", boom)
+    monkeypatch.setattr(type(chat.llm), "available", property(lambda self: True))
+    d = post(client, "Работа. " * 60, lang="ru").json()
+    assert d["intent"] == "check" and d["ad_text"]
+
+
+def test_check_id_turn_brings_the_verdict_into_context(client, monkeypatch):
+    text = "Работа в Москве на складе, 150 000 руб, оформление 3000 сомони на карту, договор на месте"
+    check_id = client.post("/api/check", data={"text": text, "lang": "ru"}).json()["check_id"]
+    seen = {}
+
+    async def fake(contents, schema, **kw):
+        seen["contents"] = contents
+        return ChatLLMOut(intent="chat", reply="Потому что просят предоплату на карту.", reply_lang="ru")
+
+    monkeypatch.setattr(chat.llm, "generate_json", fake)
+    monkeypatch.setattr(type(chat.llm), "available", property(lambda self: True))
+    msgs = [
+        {"role": "user", "text": text[:40]},
+        {"role": "bot", "check_id": check_id},
+        {"role": "bot", "check_id": 999999},  # unknown id: dropped
+        {"role": "user", "text": "почему опасно?"},
+    ]
+    d = app_chat(client, msgs).json()
+    assert d["intent"] == "chat" and d["check"] is None
+    texts_sent = [c["parts"][0]["text"] for c in seen["contents"]]
+    assert len(texts_sent) == 3 and texts_sent[1].startswith("[Проверка ONeSafe: риск high")
+
+
+def test_turn_validation(client):
+    assert app_chat(client, [{"role": "bot", "text": ""}]).status_code == 400  # neither text nor check_id
+    assert app_chat(client, [{"role": "user", "check_id": 1}]).status_code == 400  # last turn needs text

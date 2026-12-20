@@ -15,6 +15,7 @@ import json
 import logging
 import re
 import time
+from html import escape
 from pathlib import Path
 
 from bot import format as fmt
@@ -26,6 +27,9 @@ log = logging.getLogger("onesafe.bot")
 MAX_IMAGE = 5 * 1024 * 1024
 MAX_AUDIO = 10 * 1024 * 1024
 PAY_VALUE_TTL_S = 30 * 60  # how long the "personal card?" buttons stay answerable
+CHAT_TTL_S = 30 * 60  # a conversation older than this starts fresh
+CHAT_TURNS = 10  # turns sent to /api/chat as context (memory only, never written to disk)
+CHAT_DIRECT_CHECK = 300  # a text this long is an ad, not small talk: check it straight away
 # A message that is only a phone / card / @name / link → "check before paying" instead of a full check.
 IDENT_RE = re.compile(r"[\d\s+()\-]{9,25}|@[A-Za-z][A-Za-z0-9_]{3,31}|(https?://)?t\.me/[A-Za-z0-9_/]+")
 
@@ -71,8 +75,11 @@ class OneSafeBot:
         self.salt = salt.encode()
         self.langs = LangStore(state_path)
         self.waiting_number: set[str] = set()  # users who pressed "Check a number"
+        self.waiting_ad: set[str] = set()  # users who pressed "Check an ad": the next text is checked as is
         # Last checked number per user, for the "personal card?" button (memory only, never written to disk).
         self.pay_values: dict[str, tuple[str, float]] = {}
+        # Recent conversation per user for /api/chat context (memory only, never written to disk).
+        self.history: dict[str, tuple[list[dict], float]] = {}
         self.offset = 0
 
     # ------------------------------------------------------------ helpers
@@ -141,8 +148,10 @@ class OneSafeBot:
                 return
 
         if "photo" in msg or (msg.get("document") or {}).get("mime_type", "").startswith("image/"):
+            self.waiting_ad.discard(uid)
             return await self.check_photo(chat_id, uid, lang, msg, text)
         if "voice" in msg or "audio" in msg:
+            self.waiting_ad.discard(uid)
             return await self.check_voice(chat_id, uid, lang, msg)
         if not text:
             return await self.tg.send(chat_id, t("unsupported", lang), fmt.main_menu(lang))
@@ -150,8 +159,10 @@ class OneSafeBot:
         action = button_action(text)
         if action == "btn_check":
             self.waiting_number.discard(uid)
+            self.waiting_ad.add(uid)
             return await self.tg.send(chat_id, t("send_ad", lang))
         if action == "btn_number":
+            self.waiting_ad.discard(uid)
             self.waiting_number.add(uid)
             return await self.tg.send(chat_id, t("number_prompt", lang))
         if action == "btn_help":
@@ -169,11 +180,15 @@ class OneSafeBot:
         if uid in self.waiting_number or looks_like_identifier(text):
             asked = uid in self.waiting_number
             self.waiting_number.discard(uid)
+            self.waiting_ad.discard(uid)
             if await self.check_identifier(chat_id, uid, lang, text, quiet=not asked):
                 return
             if asked:
                 return
-        await self.check_text(chat_id, uid, lang, text)
+        if uid in self.waiting_ad:
+            self.waiting_ad.discard(uid)
+            return await self.check_text(chat_id, uid, lang, text)
+        await self.converse(chat_id, uid, lang, text)
 
     # ------------------------------------------------------------ actions
     async def _keep_typing(self, chat_id: int) -> None:
@@ -182,8 +197,10 @@ class OneSafeBot:
             await asyncio.sleep(4.5)
             await self._typing(chat_id)
 
-    async def _progress(self, chat_id: int, lang: str, call, render, *, voice: bool = False) -> None:
-        """Answer at once with "⏳ checking…", keep typing, then replace that message with the verdict."""
+    async def _progress(self, chat_id: int, lang: str, call, render, *, voice: bool = False) -> dict | None:
+        """Answer at once with "⏳ checking…", keep typing, then replace that message with the verdict.
+
+        Returns the API result (None on an API error)."""
         mid = None
         try:
             mid = (await self.tg.send(chat_id, t("checking", lang))).get("message_id")
@@ -191,6 +208,7 @@ class OneSafeBot:
             pass
         await self._typing(chat_id)
         typing = asyncio.create_task(self._keep_typing(chat_id))
+        res = None
         try:
             res = await call()
         except ApiError as exc:
@@ -210,15 +228,57 @@ class OneSafeBot:
                     reply_markup=markup,
                     link_preview_options={"is_disabled": True},
                 )
-                return
+                return res
             except TelegramError as exc:
                 log.info("Edit failed (%s); sending a new message", exc)
         await self.tg.send(chat_id, text, markup)
+        return res
 
-    async def check_text(self, chat_id: int, uid: str, lang: str, text: str) -> None:
-        await self._progress(
+    # ------------------------------------------------------------ conversation
+    def _turns(self, uid: str) -> list[dict]:
+        now = time.monotonic()
+        self.history = {k: v for k, v in self.history.items() if now - v[1] < CHAT_TTL_S}
+        return list(self.history.get(uid, ([], 0.0))[0])
+
+    def _remember(self, uid: str, *turns: dict) -> None:
+        self.history[uid] = ((self._turns(uid) + list(turns))[-CHAT_TURNS:], time.monotonic())
+
+    def _remember_check(self, uid: str, user_text: str, res: dict | None) -> None:
+        """Keep the verdict in the conversation so "why is it dangerous?" gets a sensible answer."""
+        if not res:
+            return
+        note = f"[Проверка ONeSafe: риск {res.get('risk_level') or 'unknown'}"
+        if res.get("summary"):
+            note += f". {res['summary']}"
+        flags = ", ".join(f["title"] for f in (res.get("red_flags") or [])[:5])
+        if flags:
+            note += f". Признаки: {flags}"
+        self._remember(uid, {"role": "user", "text": user_text[:2000]}, {"role": "bot", "text": note[:1500] + "]"})
+
+    async def converse(self, chat_id: int, uid: str, lang: str, text: str) -> None:
+        """Talk like a person; when the message is a job offer, run the check and show the verdict."""
+        if len(text) >= CHAT_DIRECT_CHECK:
+            return await self.check_text(chat_id, uid, lang, text)
+        await self._typing(chat_id)
+        turns = self._turns(uid) + [{"role": "user", "text": text[:2000]}]
+        try:
+            res = await self.api.chat(uid, lang, turns)
+        except ApiError as exc:
+            log.info("chat failed (%s); checking the text instead", exc.status)
+            return await self.check_text(chat_id, uid, lang, text)
+        if res.get("intent") == "check":
+            return await self.check_text(chat_id, uid, lang, res.get("ad_text") or text, said=text)
+        reply = (res.get("reply") or "").strip()
+        if not reply:
+            return await self.tg.send(chat_id, t("send_ad", lang))
+        self._remember(uid, turns[-1], {"role": "bot", "text": reply})
+        await self.tg.send(chat_id, escape(reply))
+
+    async def check_text(self, chat_id: int, uid: str, lang: str, text: str, *, said: str | None = None) -> None:
+        res = await self._progress(
             chat_id, lang, lambda: self.api.check(uid, lang, text=text), lambda res: fmt.check_message(res, lang)
         )
+        self._remember_check(uid, said or text, res)
 
     async def check_photo(self, chat_id: int, uid: str, lang: str, msg: dict, caption: str) -> None:
         if "photo" in msg:
@@ -239,9 +299,10 @@ class OneSafeBot:
                 return t("photo_unreadable", lang), None
             return fmt.check_message(res, lang)
 
-        await self._progress(
+        res = await self._progress(
             chat_id, lang, lambda: self.api.check(uid, lang, text=caption or None, image=(data, mime)), render
         )
+        self._remember_check(uid, caption or "[скриншот]", res)
 
     async def check_voice(self, chat_id: int, uid: str, lang: str, msg: dict) -> None:
         media = msg.get("voice") or msg.get("audio")
@@ -249,13 +310,14 @@ class OneSafeBot:
         data = await self.tg.download(media["file_id"], MAX_AUDIO)
         if data is None:
             return await self.tg.send(chat_id, t("too_large", lang))
-        await self._progress(
+        res = await self._progress(
             chat_id,
             lang,
             lambda: self.api.voice(uid, lang, data, media.get("mime_type") or "audio/ogg"),
             lambda res: fmt.check_message(res, lang, transcript=res.get("extracted_text")),
             voice=True,
         )
+        self._remember_check(uid, (res or {}).get("extracted_text") or "[голосовое сообщение]", res)
 
     async def check_identifier(self, chat_id: int, uid: str, lang: str, value: str, *, quiet: bool) -> bool:
         """True if answered. quiet: not an identifier → say nothing (caller runs a full check)."""

@@ -86,6 +86,19 @@ T: dict[str, dict[str, str]] = {
         "ru": "⚪ <b>МАЛО ДАННЫХ</b>\nПришлите полный текст объявления или его фото.",
         "en": "⚪ <b>NOT ENOUGH INFO</b>\nSend the full text of the offer or a photo of it.",
     },
+    "head_not_job": {
+        "tg": "ℹ️ <b>ИН ЭЪЛОНИ КОР НЕСТ</b>",
+        "ru": "ℹ️ <b>ЭТО НЕ ВАКАНСИЯ</b>",
+        "en": "ℹ️ <b>THIS IS NOT A JOB OFFER</b>",
+    },
+    "not_job_tips": {
+        "tg": "💡 Ба одамони ношинос пешакӣ пул нафиристед: аввал вохӯрӣ, ҳуҷҷатҳо ва шартнома.\n"
+        "Агар ба Шумо кор пешниҳод кунанд — матн ё скриншоташро фиристед, месанҷам.",
+        "ru": "💡 Не переводите деньги незнакомым людям заранее: сначала встреча, документы и договор.\n"
+        "Если вам предлагают работу — пришлите её текст или скриншот, я проверю.",
+        "en": "💡 Do not send money to strangers in advance: first meet, see documents, sign an agreement.\n"
+        "If someone offers you a job, send me its text or a screenshot and I will check it.",
+    },
     "why": {"tg": "⚠️ <b>Чаро:</b>", "ru": "⚠️ <b>Почему:</b>", "en": "⚠️ <b>Why:</b>"},
     "todo": {"tg": "✅ <b>Чӣ кор кунед:</b>", "ru": "✅ <b>Что делать:</b>", "en": "✅ <b>What to do:</b>"},
     "complaints": {

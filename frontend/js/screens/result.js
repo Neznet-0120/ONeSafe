@@ -55,6 +55,10 @@ function resultUrl(id) {
 
 function renderResult(root, result) {
   const level = riskLevel(result.risk_level);
+  // Аренда, продажа и т. п.: не вакансия — не «мало данных», и жаловаться не на что.
+  const notJob = result.topic === 'not_job' && level === 'unknown';
+  const word = notJob ? t('risk.not_job') : t(`risk.${level}`);
+  const bannerIcon = notJob ? 'ℹ️' : RISK_ICONS[level];
   const flags = Array.isArray(result.red_flags) ? result.red_flags : [];
   const matches = result.matches || {};
   const similar = Array.isArray(matches.similar_reports) ? matches.similar_reports : [];
@@ -63,14 +67,14 @@ function renderResult(root, result) {
   const reply = result.suggested_reply || '';
 
   const canSpeak = voiceSupported() && getVoiceEnabled();
-  const speakText = () => [t(`risk.${level}`), result.summary, ...flags.map((f) => f.title)].filter(Boolean).join('. ');
+  const speakText = () => [word, result.summary, ...flags.map((f) => f.title)].filter(Boolean).join('. ');
 
   const banner = h('section', { class: `risk-banner risk-${level}`, 'aria-label': t('result.risk_label') },
     h('div', { class: 'risk-main' },
-      h('span', { class: 'risk-icon', 'aria-hidden': 'true', text: RISK_ICONS[level] }),
+      h('span', { class: 'risk-icon', 'aria-hidden': 'true', text: bannerIcon }),
       h('div', null,
-        h('h1', { class: 'risk-word', text: t(`risk.${level}`) }),
-        h('p', { class: 'risk-sub', text: t(`risk.${level}_hint`) }))),
+        h('h1', { class: 'risk-word', text: word }),
+        h('p', { class: 'risk-sub', text: notJob ? t('risk.not_job_hint') : t(`risk.${level}_hint`) }))),
     canSpeak ? h('button', {
       class: 'icon-btn speak-btn', type: 'button', 'aria-label': t('result.speak'), title: t('result.speak'),
       onclick: () => speak(speakText())
@@ -83,6 +87,7 @@ function renderResult(root, result) {
   }
 
   if (result.summary) sections.push(h('p', { class: 'summary', text: result.summary }));
+  if (notJob) sections.push(h('p', { class: 'notice', role: 'note' }, h('span', { 'aria-hidden': 'true' }, '💡 '), t('result.not_job_tip')));
 
   if (flags.length) {
     sections.push(h('section', { class: 'block' },
@@ -128,7 +133,7 @@ function renderResult(root, result) {
   }
 
   sections.push(h('div', { class: 'action-stack' },
-    h('button', {
+    notJob ? null : h('button', {
       class: 'btn btn-primary btn-block', type: 'button',
       onclick: () => { state.reportPrefill = prefillFromResult(result); navigate('/report'); }
     }, icon('report'), h('span', { text: t('result.report') })),
@@ -136,7 +141,7 @@ function renderResult(root, result) {
       class: 'btn btn-secondary btn-block', type: 'button',
       onclick: () => shareWithFeedback({
         title: 'ONeSafe',
-        text: `${RISK_ICONS[level]} ${t(`risk.${level}`)}\n${result.summary || ''}\n\n${t('result.share_footer')}`,
+        text: `${bannerIcon} ${word}\n${result.summary || ''}\n\n${t('result.share_footer')}`,
         url: resultUrl(result.check_id)
       })
     }, icon('share'), h('span', { text: t('result.share') }))));

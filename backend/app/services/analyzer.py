@@ -288,6 +288,8 @@ def apply_rules(
     used_fallback: bool,
 ) -> Analysis:
     """Deterministic rules on top of the model (or fallback) answer — the model never has the last word."""
+    if a.topic == "not_job" or (used_fallback and fallback.detect_topic(text) == "not_job"):
+        return _not_job(a, lang=lang, matches=matches)
     merged = 0
     if not used_fallback:
         a, merged = merge_rule_flags(a, text, lang, bool(identifiers))
@@ -317,6 +319,26 @@ def apply_rules(
             "suggested_reply": a.suggested_reply.strip() or texts.SUGGESTED_REPLY[lang],
             "scheme_type": a.scheme_type or (fallback.guess_scheme(codes, text) if flags else None),
             "country": _country_code(a.country) or fallback.detect_country(text),
+        }
+    )
+
+
+def _not_job(a: Analysis, *, lang: str, matches: Matches) -> Analysis:
+    """Rent, sale, news…: no job-scam flags (a listing's "Предоплата" field is not a recruiter asking for money).
+    Complaints in our base on its number still count."""
+    summary = _readable(a.summary) if a.topic == "not_job" else None
+    v = _Verdict(risk="unknown", summary=(summary or "").strip() or texts.NOT_JOB_SUMMARY[lang])
+    _apply_complaints(v, matches=matches, flags=[], model_risk="unknown", lang=lang)
+    return a.model_copy(
+        update={
+            "topic": "not_job",
+            "red_flags": [],
+            "risk_level": v.risk,
+            "summary": v.summary,
+            "questions": [],
+            "suggested_reply": "",
+            "scheme_type": None,
+            "country": _country_code(a.country),
         }
     )
 
@@ -487,6 +509,7 @@ def build_result(check_id: int, created_at: str, lang: str, r: PipelineResult) -
         legal_sources=r.legal_sources,
         report_prefill=_prefill(check_id, r),
         fallback=r.fallback,
+        topic=a.topic,
     )
 
 

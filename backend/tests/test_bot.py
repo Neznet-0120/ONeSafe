@@ -456,3 +456,11 @@ def test_chat_endpoint_down_falls_back_to_check(client):
     run(bot, msg(user=43, text="кор ҳаст?"))
     assert fake.texts()[-1]  # answered with a check result instead of silence
     assert fake.texts()[-1] != t("unavailable", "tg")
+
+
+def test_not_job_message():
+    res = {"check_id": 5, "risk_level": "unknown", "topic": "not_job", "summary": "Это аренда <квартиры>."}
+    text, markup = fmt.check_message(res, "ru")
+    assert text.startswith(t("head_not_job", "ru")) and "&lt;квартиры&gt;" in text
+    assert t("not_job_tips", "ru") in text and markup is None
+    assert t("head_unknown", "ru") not in text

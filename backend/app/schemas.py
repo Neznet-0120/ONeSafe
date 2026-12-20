@@ -27,6 +27,8 @@ FlagCode = Literal[
     "other",
 ]
 SchemeType = Literal["prepayment", "fake_visa", "fake_agency", "no_contract", "other"]
+# not_job: rent, sale, news, chat… — nothing to judge as a job offer (risk_level stays "unknown").
+Topic = Literal["job", "not_job"]
 Channel = Literal["telegram", "whatsapp", "imo", "sms", "email", "other"]
 IdentifierKind = Literal["phone", "card", "username", "url"]
 
@@ -57,6 +59,7 @@ class Analysis(BaseModel):
     scheme_type: SchemeType | None = None
     country: str | None = None
     extracted_text: str | None = None
+    topic: Topic = "job"
 
 
 # ---------------------------------------------------------------- 4.1 check
@@ -130,6 +133,7 @@ class CheckResult(BaseModel):
     legal_sources: list[LegalSource] = []
     report_prefill: ReportPrefill
     fallback: bool
+    topic: Topic = "job"
 
 
 # ---------------------------------------------------------------- 4.4 reports

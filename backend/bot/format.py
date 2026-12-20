@@ -54,6 +54,12 @@ def check_message(res: dict, lang: str, transcript: str | None = None) -> tuple[
     parts: list[str] = []
     if transcript:
         parts.append(f"{t('heard', lang)} «{escape(short(transcript, 300))}»")
+    if res.get("topic") == "not_job" and risk == "unknown":
+        parts.append(t("head_not_job", lang))
+        if res.get("summary"):
+            parts.append(escape(short(res["summary"])))
+        parts.append(t("not_job_tips", lang))
+        return "\n\n".join(parts), None
     parts.append(t(f"head_{risk}", lang))
 
     summary = short(res.get("summary"))

@@ -428,3 +428,24 @@ class Health(BaseModel):
     llm_state: Literal["ok", "cooling_down", "disabled"] = "disabled"
     llm_models: list[str] = []
     last_llm_ok_at: str | None = None
+
+
+# ---------------------------------------------------------------- chat (Telegram bot conversation)
+
+
+class ChatTurn(BaseModel):
+    role: Literal["user", "bot"]
+    text: str = Field(min_length=1, max_length=4000)
+
+
+class ChatIn(BaseModel):
+    messages: list[ChatTurn] = Field(min_length=1, max_length=12)  # oldest first, last one is the user's
+    lang: Lang = "tg"
+
+
+class ChatOut(BaseModel):
+    intent: Literal["chat", "check"]
+    reply: str
+    reply_lang: Lang
+    ad_text: str | None = None  # intent=check: the job offer to analyse
+    fallback: bool = False

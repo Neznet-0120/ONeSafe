@@ -8,6 +8,7 @@ import httpx
 import pytest
 
 from app.config import settings
+from app.services.chat import TEMPLATES
 from bot import format as fmt
 from bot.app import OneSafeBot
 from bot.clients import OneSafeApi, Telegram
@@ -385,3 +386,73 @@ def test_telegram_send_retries_on_connect_error(client):
         clients.asyncio.sleep = orig
     assert fake.texts()[0] == t("welcome", "tg")  # delivered on the 3rd attempt, once
     assert len(fake.sent()) == 1
+
+
+# ---------------------------------------------------------------- conversation
+
+
+def chat_transport(client, replies):
+    """Real backend, except /api/chat answers from `replies` and records what the bot sent."""
+    inner = backend_transport(client)
+    seen = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/chat":
+            seen.append(json.loads(await request.aread()))
+            return httpx.Response(200, json=replies.pop(0))
+        return await inner.handle_async_request(request)
+
+    return httpx.MockTransport(handler), seen
+
+
+def test_small_talk_gets_a_reply_without_a_check(client):
+    bot, fake = make_bot(client)
+    run(bot, msg(user=40, text="салом брат чи хел"))
+    assert fake.texts() == [TEMPLATES["greet"]["tg"]]
+    assert not any(b["text"] in CHECKING for _, b in fake.calls if _ == "sendMessage")
+
+
+def test_conversation_history_and_check_intent(client):
+    ad = "Дар Маскав склад, 150 000 рубл, барои оформление 3000 сомонӣ ба корт, шартнома дар ҷой"
+    replies = [
+        {"intent": "chat", "reply": "Ваалейкум ассалом! <Хуш> омадед.", "reply_lang": "tg", "ad_text": None},
+        {"intent": "check", "reply": "Хуб, месанҷам.", "reply_lang": "tg", "ad_text": ad},
+        {"intent": "chat", "reply": "Чунки пешпардохт ба корти шахсӣ мепурсанд.", "reply_lang": "tg"},
+    ]
+    transport, seen = chat_transport(client, replies)
+    bot, fake = make_bot(client, api_transport=transport)
+    run(bot, msg(user=41, text="ассалом"))
+    assert fake.texts()[-1] == "Ваалейкум ассалом! &lt;Хуш&gt; омадед."  # model text is escaped
+
+    run(bot, msg(user=41, text="ака як нафар кор пешниҳод кард: " + ad))
+    assert fake.texts()[-1].startswith("🔴")  # the check verdict, not the chat reply
+
+    run(bot, msg(user=41, text="чаро хатарнок?"))
+    roles = [m["role"] for m in seen[-1]["messages"]]
+    assert roles == ["user", "bot", "user", "bot", "user"]
+    assert seen[-1]["messages"][3]["text"].startswith("[Проверка ONeSafe: риск high")
+    assert fake.texts()[-1] == "Чунки пешпардохт ба корти шахсӣ мепурсанд."
+
+
+def test_long_text_and_check_button_skip_the_chat(client):
+    transport, seen = chat_transport(client, [])
+    bot, fake = make_bot(client, api_transport=transport)
+    long_ad = SCAM.format(phone="") + " Подробности в личке. " * 10
+    run(bot, msg(user=42, text=long_ad))
+    run(bot, msg(user=42, text=t("btn_check", "tg")), msg(user=42, text="кор дар Маскав"))
+    assert not seen  # neither went through /api/chat
+    assert fake.texts()[-1] != t("send_ad", "tg")
+
+
+def test_chat_endpoint_down_falls_back_to_check(client):
+    inner = backend_transport(client)
+
+    async def handler(request):
+        if request.url.path == "/api/chat":
+            return httpx.Response(503, json={"error": {"code": "unavailable", "message": "x"}})
+        return await inner.handle_async_request(request)
+
+    bot, fake = make_bot(client, api_transport=httpx.MockTransport(handler))
+    run(bot, msg(user=43, text="кор ҳаст?"))
+    assert fake.texts()[-1]  # answered with a check result instead of silence
+    assert fake.texts()[-1] != t("unavailable", "tg")

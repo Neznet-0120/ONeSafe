@@ -8,7 +8,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     DB_PATH=/data/onesafe.db \
     BOT_STATE_PATH=/data/bot_state.json \
-    FRONTEND_DIR=/frontend
+    FRONTEND_DIR=/frontend \
+    PITCH_DIR=/pitch
 
 WORKDIR /app
 COPY backend/requirements.txt .
@@ -16,6 +17,7 @@ RUN pip install -r requirements.txt
 
 COPY backend/ /app/
 COPY frontend/ /frontend/
+COPY presentation/ /pitch/
 RUN useradd --system --uid 10001 --home /app onesafe && mkdir -p /data && chown onesafe /data
 USER onesafe
 

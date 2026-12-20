@@ -69,6 +69,7 @@ class Settings:
     LEXICAL_THRESHOLD: float = field(default_factory=lambda: float(_env("LEXICAL_THRESHOLD", "0.55")))
 
     FRONTEND_DIR: Path = field(default_factory=lambda: _path(_env("FRONTEND_DIR", "../frontend")))
+    PITCH_DIR: Path = field(default_factory=lambda: _path(_env("PITCH_DIR", "../presentation")))
     CORS_ORIGINS: list[str] = field(
         default_factory=lambda: [
             o.strip() for o in _env("CORS_ORIGINS", "http://localhost:5500").split(",") if o.strip()

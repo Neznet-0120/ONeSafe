@@ -5,7 +5,7 @@ set -euo pipefail
 HOST="${1:-nazir@89.58.57.153}"
 cd "$(git rev-parse --show-toplevel)"
 echo "→ shipping $(git rev-parse --short HEAD) to $HOST"
-git archive --format=tar HEAD backend frontend deploy .dockerignore \
+git archive --format=tar HEAD backend frontend presentation deploy .dockerignore \
   | ssh "$HOST" 'set -e; rm -rf /opt/onesafe/app.new && mkdir -p /opt/onesafe/app.new \
       && tar -x -C /opt/onesafe/app.new && rm -rf /opt/onesafe/app && mv /opt/onesafe/app.new /opt/onesafe/app \
       && cp /opt/onesafe/app/deploy/docker-compose.yml /opt/onesafe/docker-compose.yml'

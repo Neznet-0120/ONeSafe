@@ -2,8 +2,8 @@
 
 import { initI18n, applyI18n, setLang, getLang, onLangChange, t } from './i18n.js';
 import { initTheme, toggleTheme, effectiveTheme, onThemeChange } from './theme.js';
-import { startRouter, refresh } from './router.js';
-import { icon, themeIcon, errorView, stopSpeaking } from './ui.js';
+import { startRouter, refresh, navigate } from './router.js';
+import { h, icon, themeIcon, errorView, stopSpeaking } from './ui.js';
 import { state, readLocal, ONBOARDED_KEY } from './store.js';
 
 import * as onboarding from './screens/onboarding.js';
@@ -49,7 +49,38 @@ function setupHeader() {
   const toggle = document.getElementById('theme-toggle');
   toggle.replaceChildren(themeIcon());
   toggle.addEventListener('click', toggleTheme);
+  document.querySelector('.app-header .logo').addEventListener('click', onLogoClick);
   updateHeader();
+}
+
+/* ---------- нажатие на логотип: заставка с вращающимся логотипом → главная ---------- */
+const SPLASH_MS = 1200;
+let splashOpen = false;
+
+function onLogoClick(e) {
+  if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; // открыть в новой вкладке — как обычно
+  e.preventDefault();
+  if (splashOpen) return;
+  splashOpen = true;
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const splash = h('div', { class: 'splash', role: 'status', 'aria-live': 'polite' },
+    h('img', { class: 'splash-logo', src: 'icons/icon.svg', alt: '', width: 96, height: 96 }),
+    h('span', { class: 'splash-name', text: 'ONeSafe' }),
+    h('span', { class: 'visually-hidden', text: t('common.loading') }));
+  document.body.appendChild(splash);
+  document.body.classList.add('overlay-open');
+  setTimeout(() => {
+    const target = onboarded() ? '/check' : '/onboarding';
+    if (location.hash === `#${target}`) refresh();
+    else navigate(target);
+    window.scrollTo(0, 0);
+    splash.classList.add('splash-out');
+    setTimeout(() => {
+      splash.remove();
+      document.body.classList.remove('overlay-open');
+      splashOpen = false;
+    }, 250);
+  }, reduced ? 400 : SPLASH_MS);
 }
 
 function updateHeader() {

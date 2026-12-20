@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ONeSafe — питч</title>
+<style>
+:root {
+  --bg: #0d0407; --ink: #fbf3f5; --muted: #b9a3aa; --dim: #6e5960;
+  --brand: #47061b; --rose: #e0577a; --rose-2: #ff8fab; --line: rgba(255, 255, 255, .09);
+  --high: #f04438; --med: #fdb022; --low: #47cd89; --info: #7cb4ff;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  font-family: "Inter", "Segoe UI", "Roboto", "Helvetica Neue", system-ui, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; }
+body { cursor: default; }
+body.hide-cursor { cursor: none; }
+
+/* ---------- сцена 1920×1080, масштабируется под экран ---------- */
+#stage { width: 1920px; height: 1080px; position: absolute; left: 50%; top: 50%; transform-origin: center; overflow: hidden;
+  background: radial-gradient(1200px 800px at 85% -10%, rgba(224, 87, 122, .18), transparent 60%),
+              radial-gradient(900px 700px at -10% 110%, rgba(71, 6, 27, .9), transparent 65%), var(--bg); }
+#stage::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+  background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 80px 80px; mask-image: radial-gradient(ellipse at center, #000 20%, transparent 75%); }
+.glow { position: absolute; width: 900px; height: 900px; border-radius: 50%; filter: blur(120px); opacity: .35; pointer-events: none;
+  background: radial-gradient(circle, var(--rose), transparent 60%); animation: drift 18s ease-in-out infinite alternate; }
+.glow.g2 { background: radial-gradient(circle, #6d1230, transparent 60%); right: -300px; bottom: -400px; animation-duration: 24s; }
+.glow.g1 { left: -300px; top: -400px; }
+@keyframes drift { to { transform: translate(200px, 120px) scale(1.15); } }
+
+/* ---------- слайды ---------- */
+.slide { position: absolute; inset: 0; padding: 110px 140px 120px; display: flex; flex-direction: column;
+  opacity: 0; visibility: hidden; transform: scale(1.04); filter: blur(10px);
+  transition: opacity .7s var(--ease), transform .9s var(--ease), filter .7s var(--ease), visibility 0s .7s; }
+.slide.active { opacity: 1; visibility: visible; transform: none; filter: none; transition-delay: .15s, .15s, .15s, 0s; }
+.slide.past { transform: scale(.96); }
+
+.a { opacity: 0; }
+.slide.active .a { animation: up .9s var(--ease) both; animation-delay: var(--d, 0s); }
+.slide.active .a.pop { animation-name: pop; }
+.slide.active .a.left { animation-name: fromLeft; }
+.slide.active .a.right { animation-name: fromRight; }
+.slide.active .a.fade { animation-name: fade; }
+@keyframes up { from { opacity: 0; transform: translateY(40px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes pop { 0% { opacity: 0; transform: scale(.6); } 60% { opacity: 1; transform: scale(1.06); } 100% { opacity: 1; transform: none; } }
+@keyframes fromLeft { from { opacity: 0; transform: translateX(-80px); } to { opacity: 1; transform: none; } }
+@keyframes fromRight { from { opacity: 0; transform: translateX(80px); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+.kicker { font-size: 26px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--rose-2);
+  display: flex; align-items: center; gap: 18px; }
+.kicker::before { content: ""; width: 56px; height: 3px; border-radius: 2px; background: currentColor; }
+h1 { font-size: 92px; line-height: 1.02; font-weight: 800; letter-spacing: -.035em; }
+h2 { font-size: 76px; line-height: 1.05; font-weight: 800; letter-spacing: -.03em; margin-top: 22px; }
+.grad { background: linear-gradient(100deg, #fff 10%, var(--rose-2) 55%, var(--rose) 90%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lead { font-size: 34px; line-height: 1.4; color: var(--muted); max-width: 1100px; margin-top: 26px; }
+.row { display: flex; gap: 60px; flex: 1; min-height: 0; }
+.col { display: flex; flex-direction: column; min-width: 0; }
+
+/* ---------- 1. обложка ---------- */
+.cover { align-items: center; justify-content: center; text-align: center; }
+.shield-wrap { position: relative; width: 300px; height: 300px; margin-bottom: 40px; }
+.ring { position: absolute; inset: -60px; border-radius: 50%; border: 2px dashed rgba(255, 143, 171, .25); }
+.slide.active .ring { animation: spin 30s linear infinite; }
+.ring.r2 { inset: -120px; border-style: solid; border-color: rgba(255, 255, 255, .06); }
+.slide.active .ring.r2 { animation-duration: 60s; animation-direction: reverse; }
+.ring.r2::after { content: ""; position: absolute; top: -7px; left: 50%; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--rose-2); box-shadow: 0 0 24px var(--rose); }
+@keyframes spin { to { transform: rotate(360deg); } }
+.shield { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 30px 80px rgba(224, 87, 122, .45)); }
+.shield .body { fill: url(#sg); stroke: var(--rose-2); stroke-width: 5; stroke-dasharray: 1400; stroke-dashoffset: 1400; fill-opacity: 0; }
+.shield .tick { fill: none; stroke: #fff; stroke-width: 30; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 300; stroke-dashoffset: 300; }
+.slide.active .shield .body { animation: draw 1.6s var(--ease) .2s forwards, fillIn .8s ease 1.3s forwards; }
+.slide.active .shield .tick { animation: draw .7s var(--ease) 1.8s forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes fillIn { to { fill-opacity: 1; } }
+.title-xl { font-size: 190px; font-weight: 900; letter-spacing: -.05em; line-height: 1; }
+.title-xl span { display: inline-block; opacity: 0; }
+.slide.active .title-xl span { animation: letter .8s var(--ease) both; animation-delay: calc(1.9s + var(--i) * .06s); }
+@keyframes letter { from { opacity: 0; transform: translateY(60px) rotate(8deg); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+.tag { font-size: 44px; font-weight: 600; margin-top: 30px; color: #fff; }
+.tag-tj { font-size: 32px; color: var(--rose-2); margin-top: 14px; font-style: italic; }
+.chips { display: flex; gap: 16px; margin-top: 54px; justify-content: center; flex-wrap: wrap; }
+.chip { padding: 14px 28px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .15); background: rgba(255, 255, 255, .04);
+  font-size: 26px; color: var(--muted); backdrop-filter: blur(6px); }
+
+/* ---------- 2. проблема: телефон с чатом ---------- */
+.phone { width: 560px; height: 820px; border-radius: 70px; padding: 22px; flex: none; position: relative;
+  background: linear-gradient(160deg, #2a1218, #0b0306); box-shadow: 0 0 0 2px rgba(255, 255, 255, .08), 0 60px 120px rgba(0, 0, 0, .6), inset 0 0 0 2px rgba(255, 255, 255, .04); }
+.screen { width: 100%; height: 100%; border-radius: 52px; overflow: hidden; background: #0e1714; display: flex; flex-direction: column; }
+.chat-top { padding: 44px 30px 18px; background: #16241f; display: flex; align-items: center; gap: 18px; }
+.avatar { width: 64px; height: 64px; border-radius: 50%; background: linear-gradient(135deg, #6b8f7f, #2f4a40); display: grid; place-items: center; font-size: 30px; font-weight: 700; }
+.chat-top b { font-size: 28px; display: block; }
+.chat-top small { font-size: 21px; color: #8fb3a4; }
+.msgs { flex: 1; padding: 22px 20px; display: flex; flex-direction: column; gap: 12px; }
+.bubble { align-self: flex-start; max-width: 92%; background: #1f2c28; border-radius: 8px 26px 26px 26px; padding: 14px 20px;
+  font-size: 23px; line-height: 1.35; position: relative; transition: box-shadow .4s, background .4s; }
+.bubble time { display: block; text-align: right; font-size: 18px; color: #7d978d; margin-top: 4px; }
+.bubble mark { background: none; color: inherit; border-radius: 6px; padding: 0 4px; transition: background .5s, color .5s; }
+.slide.active.flagged .bubble mark { background: rgba(240, 68, 56, .28); color: #ffb4ad; }
+.typing { align-self: flex-start; background: #1f2c28; border-radius: 26px; padding: 22px 26px; display: flex; gap: 8px; }
+.typing i { width: 12px; height: 12px; border-radius: 50%; background: #7d978d; animation: blink 1s infinite; }
+.typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes blink { 50% { opacity: .2; transform: translateY(-4px); } }
+.slide.active .typing { animation: typingLife 4.8s both; }
+@keyframes typingLife { 0%, 96% { opacity: 1; } 100% { opacity: 0; height: 0; padding: 0; margin: -8px 0; } }
+
+.flags { display: flex; flex-direction: column; gap: 22px; margin-top: 46px; }
+.flag { display: flex; align-items: center; gap: 24px; font-size: 34px; font-weight: 600; padding: 22px 30px; border-radius: 22px;
+  background: rgba(240, 68, 56, .08); border: 1px solid rgba(240, 68, 56, .3); }
+.flag .ic { width: 50px; height: 50px; flex: none; border-radius: 14px; background: var(--high); display: grid; place-items: center; font-size: 30px; font-weight: 900; }
+.quote { margin-top: auto; padding: 28px 34px; border-left: 4px solid var(--rose); background: rgba(255, 255, 255, .03); border-radius: 0 20px 20px 0;
+  font-size: 27px; line-height: 1.45; color: var(--muted); }
+.quote b { color: var(--ink); font-weight: 600; }
+
+/* ---------- 3. каналы → щит ---------- */
+.flow { position: relative; flex: none; height: 640px; margin-top: 46px; }
+.flow svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.wire { fill: none; stroke: rgba(255, 143, 171, .25); stroke-width: 3; }
+.wire.live { stroke: var(--rose-2); stroke-width: 4; stroke-dasharray: 14 22; opacity: 0; }
+.slide.active .wire.live { animation: fade .6s ease both, flow 1.2s linear infinite; animation-delay: var(--d), var(--d); }
+@keyframes flow { to { stroke-dashoffset: -36; } }
+.src { position: absolute; left: 0; width: 520px; height: 100px; display: flex; align-items: center; gap: 24px; padding: 22px 28px; border-radius: 24px;
+  background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .1); font-size: 28px; font-weight: 600; white-space: nowrap; }
+.src .em { width: 64px; height: 68px; border-radius: 18px; display: grid; place-items: center; font-size: 36px; flex: none; background: rgba(224, 87, 122, .15); }
+.src small { display: block; font-size: 22px; color: var(--muted); font-weight: 400; margin-top: 4px; }
+.hub { position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; margin: -150px 0 0 -150px; border-radius: 50%;
+  display: grid; place-items: center; background: radial-gradient(circle, rgba(224, 87, 122, .35), rgba(71, 6, 27, .4) 60%, transparent 70%); }
+.hub::before, .hub::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--rose); opacity: 0; }
+.slide.active .hub::before { animation: ping 2.4s ease-out 1.6s infinite; }
+.slide.active .hub::after { animation: ping 2.4s ease-out 2.8s infinite; }
+@keyframes ping { 0% { transform: scale(.7); opacity: .8; } 100% { transform: scale(1.6); opacity: 0; } }
+.hub svg { width: 170px; height: 170px; }
+.out { position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 520px; padding: 40px; border-radius: 32px;
+  background: linear-gradient(160deg, rgba(224, 87, 122, .18), rgba(71, 6, 27, .35)); border: 1px solid rgba(255, 143, 171, .35); }
+.out h3 { font-size: 40px; font-weight: 800; line-height: 1.15; }
+.out ul { list-style: none; margin-top: 22px; display: grid; gap: 14px; font-size: 27px; color: var(--muted); }
+.out li::before { content: "✓"; color: var(--low); font-weight: 900; margin-right: 14px; }
+
+/* ---------- 4. внутри проверки ---------- */
+.card { width: 680px; flex: none; border-radius: 36px; padding: 40px; background: #160a0e; border: 1px solid rgba(255, 255, 255, .1);
+  box-shadow: 0 50px 100px rgba(0, 0, 0, .5); display: flex; flex-direction: column; gap: 22px; }
+.gauge { position: relative; width: 100%; height: 240px; }
+.gauge svg { width: 100%; height: 100%; overflow: visible; }
+.needle { transform-origin: 300px 230px; transform: rotate(-90deg); }
+.slide.active .needle { animation: needle 2.2s cubic-bezier(.3, 1.4, .5, 1) .8s forwards; }
+@keyframes needle { to { transform: rotate(68deg); } }
+.verdict { text-align: center; font-size: 54px; font-weight: 900; letter-spacing: .04em; color: var(--high); text-shadow: 0 0 40px rgba(240, 68, 56, .6); }
+.reason { display: flex; gap: 16px; align-items: flex-start; font-size: 25px; line-height: 1.4; padding: 16px 20px; border-radius: 16px; background: rgba(255, 255, 255, .04); }
+.reason i { font-style: normal; color: var(--high); font-weight: 900; }
+.reason q { color: var(--muted); font-style: italic; }
+.reply { font-size: 24px; padding: 20px 24px; border-radius: 18px; background: rgba(71, 205, 137, .1); border: 1px dashed rgba(71, 205, 137, .5); color: #b7f0d2; line-height: 1.4; }
+.reply b { color: var(--low); display: block; font-size: 20px; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 6px; }
+.layers { display: flex; flex-direction: column; gap: 18px; margin-top: 44px; }
+.layer { display: flex; align-items: center; gap: 28px; padding: 24px 32px; border-radius: 24px; background: rgba(255, 255, 255, .035);
+  border: 1px solid rgba(255, 255, 255, .08); position: relative; overflow: hidden; }
+.layer::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 143, 171, .18), transparent); transform: translateX(-100%); }
+.slide.active .layer::after { animation: scan 1.1s ease var(--d) both; }
+@keyframes scan { to { transform: translateX(100%); } }
+.layer .n { width: 60px; height: 60px; border-radius: 18px; display: grid; place-items: center; font-size: 30px; font-weight: 900; flex: none;
+  background: linear-gradient(135deg, var(--rose), var(--brand)); }
+.layer b { font-size: 32px; display: block; }
+.layer span { font-size: 24px; color: var(--muted); }
+
+/* ---------- 5. проверка в интернете: радар ---------- */
+.radar { position: relative; width: 720px; height: 720px; flex: none; margin: 40px 40px 0 20px; }
+.radar .disc { position: absolute; inset: 0; border-radius: 50%;
+  background: repeating-radial-gradient(circle, transparent 0 89px, rgba(255, 143, 171, .16) 90px 91px),
+              radial-gradient(circle, rgba(224, 87, 122, .12), transparent 70%); }
+.radar .sweep { position: absolute; inset: 0; border-radius: 50%; opacity: 0;
+  background: conic-gradient(from 0deg, rgba(255, 143, 171, .45), rgba(255, 143, 171, 0) 70deg, transparent 360deg); }
+.slide.active .radar .sweep { animation: fade .5s .4s both, spin 3.2s linear .4s infinite; }
+.radar .core { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 260px; padding: 26px 20px; border-radius: 26px;
+  background: #1a0b10; border: 1px solid rgba(255, 143, 171, .5); text-align: center; font-size: 26px; font-weight: 700; box-shadow: 0 0 60px rgba(224, 87, 122, .4); }
+.radar .core small { display: block; font-size: 19px; color: var(--muted); font-weight: 400; margin-top: 6px; }
+.pt { position: absolute; transform: translate(-50%, -50%); padding: 10px 20px; border-radius: 999px; font-size: 22px; font-weight: 600; white-space: nowrap;
+  background: rgba(20, 8, 12, .9); border: 1px solid rgba(255, 255, 255, .14); color: var(--muted); }
+.slide.active .pt { animation: pop .6s var(--ease) both, hit 3.2s ease var(--h, 1s) infinite; animation-delay: var(--d), var(--h); }
+@keyframes hit { 0%, 12%, 100% { border-color: rgba(255, 255, 255, .14); color: var(--muted); box-shadow: none; }
+  4% { border-color: var(--rose-2); color: #fff; box-shadow: 0 0 30px rgba(255, 143, 171, .6); } }
+.pt.found { border-color: var(--high); color: #ffd1cc; }
+.pt.found::after { content: ""; position: absolute; right: -6px; top: -6px; width: 16px; height: 16px; border-radius: 50%; background: var(--high); box-shadow: 0 0 16px var(--high); }
+.finds { display: flex; flex-direction: column; gap: 20px; margin-top: 40px; }
+.find { display: flex; gap: 22px; align-items: flex-start; padding: 24px 28px; border-radius: 22px; font-size: 28px; line-height: 1.35; background: rgba(255, 255, 255, .035); border: 1px solid rgba(255, 255, 255, .08); }
+.dot { width: 18px; height: 18px; border-radius: 50%; margin-top: 10px; flex: none; }
+.find small { display: block; color: var(--muted); font-size: 22px; margin-top: 6px; }
+.stat-row { display: flex; gap: 22px; margin-top: auto; }
+.stat { flex: 1; padding: 26px; border-radius: 24px; background: linear-gradient(160deg, rgba(224, 87, 122, .16), rgba(71, 6, 27, .3)); border: 1px solid rgba(255, 143, 171, .25); }
+.stat b { font-size: 60px; font-weight: 900; display: block; letter-spacing: -.03em; }
+.stat span { font-size: 23px; color: var(--muted); }
+
+/* ---------- 6. демо ---------- */
+.demo { align-items: center; justify-content: center; text-align: center; }
+.live { display: inline-flex; align-items: center; gap: 16px; padding: 14px 32px; border-radius: 999px; background: rgba(240, 68, 56, .14);
+  border: 1px solid rgba(240, 68, 56, .5); font-size: 28px; font-weight: 800; letter-spacing: .2em; color: #ffb4ad; }
+.live i { width: 18px; height: 18px; border-radius: 50%; background: var(--high); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 14px rgba(240, 68, 56, 0); } 0% { box-shadow: 0 0 0 0 rgba(240, 68, 56, .7); } }
+.steps { display: flex; gap: 30px; margin-top: 64px; align-items: stretch; }
+.step { width: 420px; padding: 40px 34px; border-radius: 32px; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .1); text-align: left; position: relative; }
+.step .big { font-size: 64px; }
+.step b { display: block; font-size: 36px; margin-top: 18px; }
+.step span { display: block; font-size: 25px; color: var(--muted); margin-top: 10px; line-height: 1.4; }
+.arrow { align-self: center; font-size: 56px; color: var(--rose-2); }
+.qrs { display: flex; gap: 40px; margin-top: 56px; }
+.qr { display: flex; align-items: center; gap: 24px; padding: 20px 30px 20px 20px; border-radius: 28px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .12); text-align: left; }
+.qr .code { width: 150px; height: 150px; padding: 12px; border-radius: 18px; background: #fff; flex: none; }
+.qr .code svg { width: 100%; height: 100%; display: block; }
+.qr b { font-size: 30px; display: block; }
+.qr span { font-size: 23px; color: var(--muted); }
+
+/* ---------- 7. функции ---------- */
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 44px; }
+.tile { padding: 30px 36px; border-radius: 30px; background: rgba(255, 255, 255, .035); border: 1px solid rgba(255, 255, 255, .09); position: relative; overflow: hidden;
+  transition: transform .4s var(--ease); }
+.tile::before { content: ""; position: absolute; width: 260px; height: 260px; right: -90px; top: -90px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(224, 87, 122, .3), transparent 70%); }
+.tile .em { font-size: 58px; }
+.tile b { display: block; font-size: 34px; margin-top: 18px; line-height: 1.15; }
+.tile span { display: block; font-size: 24px; color: var(--muted); margin-top: 12px; line-height: 1.4; }
+.badges { display: flex; gap: 18px; margin-top: 30px; flex-wrap: wrap; }
+
+/* ---------- 8. закон и партнёры ---------- */
+.law { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 50px; }
+.art { padding: 40px; border-radius: 30px; background: rgba(255, 255, 255, .035); border: 1px solid rgba(255, 255, 255, .09); }
+.art .no { font-size: 24px; font-weight: 800; letter-spacing: .16em; color: var(--rose-2); }
+.art p { font-size: 30px; line-height: 1.4; margin-top: 14px; }
+.art .ok { margin-top: 22px; font-size: 27px; color: #b7f0d2; display: flex; gap: 14px; }
+.next { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 26px; }
+.sub { margin-top: 56px; }
+.nx { padding: 34px 36px 40px; border-radius: 26px; background: linear-gradient(160deg, rgba(224, 87, 122, .14), rgba(71, 6, 27, .3)); border: 1px solid rgba(255, 143, 171, .25); }
+.nx b { font-size: 34px; display: block; }
+.nx span { font-size: 25px; color: var(--muted); display: block; margin-top: 8px; line-height: 1.4; }
+
+/* ---------- 9. финал ---------- */
+.final { align-items: center; justify-content: center; text-align: center; }
+.final { padding-top: 150px; }
+.final .title-xl { font-size: 128px; }
+.final .big-tj { font-size: 68px; font-weight: 800; margin-top: 22px; letter-spacing: -.02em; }
+.final .qrs { margin-top: 40px; }
+
+/* ---------- интерфейс: прогресс, таймер, заметки ---------- */
+#progress { position: absolute; left: 0; bottom: 0; height: 6px; background: linear-gradient(90deg, var(--rose), var(--rose-2)); width: 0; transition: width .6s var(--ease); z-index: 5; }
+#hud { position: absolute; left: 140px; right: 140px; bottom: 40px; display: flex; justify-content: space-between; align-items: center; font-size: 22px; color: var(--dim); z-index: 5; }
+#hud .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; color: var(--muted); }
+#hud .brand svg { width: 30px; height: 30px; }
+#timer { font-variant-numeric: tabular-nums; padding: 6px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .1); transition: color .3s, border-color .3s; }
+#timer.over { color: var(--med); border-color: var(--med); }
+#timer.late { color: var(--high); border-color: var(--high); }
+#slidebar { position: absolute; left: 0; right: 0; top: 0; height: 4px; display: flex; gap: 4px; z-index: 5; }
+#slidebar i { flex: var(--s); background: rgba(255, 255, 255, .08); position: relative; overflow: hidden; }
+#slidebar i.done { background: rgba(255, 143, 171, .5); }
+#slidebar i.on::after { content: ""; position: absolute; inset: 0; background: var(--rose-2); transform-origin: left; transform: scaleX(var(--p, 0)); }
+#notes { position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 140%); width: min(1100px, 94vw); padding: 22px 28px; border-radius: 18px; z-index: 10;
+  background: rgba(20, 8, 12, .96); border: 1px solid rgba(255, 143, 171, .35); color: var(--ink); font-size: 19px; line-height: 1.5; transition: transform .4s var(--ease);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .6); }
+#notes.open { transform: translate(-50%, 0); }
+#notes .meta { color: var(--rose-2); font-weight: 700; font-size: 15px; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 8px; }
+#help { position: fixed; top: 16px; right: 20px; font-size: 13px; color: var(--dim); z-index: 10; transition: opacity 1s; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; }
+}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="glow g1"></div><div class="glow g2"></div>
+  <div id="slidebar"></div>
+
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0577a"/><stop offset="1" stop-color="#47061b"/></linearGradient>
+      <symbol id="logo" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#47061b"/><path d="M256 84l148 56v108c0 92-62 158-148 186-86-28-148-94-148-186V140z" fill="#fff"/><path d="M190 262l46 46 92-98" fill="none" stroke="#47061b" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    </defs>
+  </svg>
+
+  <!-- 1. Обложка -->
+  <section class="slide cover" data-sec="10" data-notes="Добрый день! Мы — команда ONeSafe. Одна фраза о нас: мы проверяем предложение о работе за границей до того, как человек отдаст деньги и паспорт.">
+    <div class="shield-wrap">
+      <div class="ring r2"></div><div class="ring"></div>
+      <svg class="shield" viewBox="0 0 512 512"><path class="body" d="M256 40l180 68v132c0 112-76 192-180 226C152 432 76 352 76 240V108z"/><path class="tick" d="M176 256l56 56 108-116"/></svg>
+    </div>
+    <div class="title-xl"><span style="--i:0">O</span><span style="--i:1">N</span><span style="--i:2">e</span><span class="grad" style="--i:3">S</span><span class="grad" style="--i:4">a</span><span class="grad" style="--i:5">f</span><span class="grad" style="--i:6">e</span></div>
+    <div class="tag a" style="--d:2.5s">Проверь работу за границей — до того, как заплатишь</div>
+    <div class="tag-tj a" style="--d:2.8s">«Пеш аз пардохт — санҷед»</div>
+    <div class="chips">
+      <span class="chip a" style="--d:3.1s">🤖 ИИ-проверка вакансий</span>
+      <span class="chip a" style="--d:3.25s">🌐 Поиск по всему интернету</span>
+      <span class="chip a" style="--d:3.4s">⚖️ Закон РТ «О миграции»</span>
+      <span class="chip a" style="--d:3.55s">🇹🇯 тоҷикӣ · русский · English</span>
+    </div>
+  </section>
+
+  <!-- 2. Проблема -->
+  <section class="slide" data-sec="25" data-flag-at="5200" data-notes="Вот типичное сообщение, которое приходит будущему мигранту в WhatsApp или Telegram. Высокая зарплата, жильё бесплатно — и всего лишь «3000 сомони за оформление» на личную карту. Человек торопится, читает по диагонали — и отдаёт деньги. Для нас тут четыре красных флага. Сама Стратегия до 2040 года называет низкую информированность мигрантов причиной нарушений их прав.">
+    <div class="row">
+      <div class="phone a left" style="--d:.2s">
+        <div class="screen">
+          <div class="chat-top"><div class="avatar">Р</div><div><b>Работа Россия 🇷🇺</b><small>онлайн</small></div></div>
+          <div class="msgs">
+            <div class="bubble a" style="--d:.9s">Салом! Кор дар Москва, склад. <mark>150 000 руб</mark> дар як моҳ 💰<time>10:41</time></div>
+            <div class="bubble a" style="--d:1.9s">Жильё бесплатно, билет оплатим ✈️<time>10:41</time></div>
+            <div class="bubble a" style="--d:3s">Только оплатите <mark>3000 сомони</mark> за оформление патента <mark>на карту 8600&nbsp;••••&nbsp;4417</mark><time>10:42</time></div>
+            <div class="bubble a" style="--d:4.1s"><mark>Мест мало — ответьте сегодня!</mark> Договор потом 👍<time>10:42</time></div>
+            <div class="typing a fade" style="--d:4.4s"><i></i><i></i><i></i></div>
+          </div>
+        </div>
+      </div>
+      <div class="col" style="flex:1">
+        <div class="kicker a" style="--d:.3s">Проблема</div>
+        <h2 class="a" style="--d:.45s">Ловушка выглядит<br><span class="grad">как удача</span></h2>
+        <div class="flags">
+          <div class="flag a right" style="--d:5.2s"><span class="ic">!</span>Предоплата на личную карту</div>
+          <div class="flag a right" style="--d:5.5s"><span class="ic">!</span>Давление: «ответьте сегодня»</div>
+          <div class="flag a right" style="--d:5.8s"><span class="ic">!</span>Зарплата выше рынка + «всё бесплатно»</div>
+          <div class="flag a right" style="--d:6.1s"><span class="ic">!</span>Нет договора, нет лицензии</div>
+        </div>
+        <div class="quote a" style="--d:6.8s"><b>Стратегия регулирования миграции до 2040 г.</b> прямо называет низкую правовую грамотность и информированность мигрантов причиной нарушений их прав.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Решение -->
+  <section class="slide" data-sec="18" data-notes="Наше решение — одна защита на любой канал. Можно вставить текст, скриншот или голосовое, нажать «Поделиться» прямо из WhatsApp — или написать нашему Telegram-боту. Бот понимает даже уличный таджикский, латиницу и смесь с русским. На выходе — понятный вердикт за секунды и готовый ответ вербовщику.">
+    <div class="kicker a">Решение</div>
+    <h2 class="a" style="--d:.15s">Одна защита — <span class="grad">любой канал</span></h2>
+    <div class="flow">
+      <svg class="wires" viewBox="0 0 1640 640" preserveAspectRatio="none">
+        <path class="wire" d="M520 50 C 700 50, 700 320, 820 320"/><path class="wire live" style="--d:1.2s" d="M520 50 C 700 50, 700 320, 820 320"/>
+        <path class="wire" d="M520 185 C 700 185, 700 320, 820 320"/><path class="wire live" style="--d:1.3s" d="M520 185 C 700 185, 700 320, 820 320"/>
+        <path class="wire" d="M520 320 L 820 320"/><path class="wire live" style="--d:1.4s" d="M520 320 L 820 320"/>
+        <path class="wire" d="M520 455 C 700 455, 700 320, 820 320"/><path class="wire live" style="--d:1.5s" d="M520 455 C 700 455, 700 320, 820 320"/>
+        <path class="wire" d="M520 590 C 700 590, 700 320, 820 320"/><path class="wire live" style="--d:1.6s" d="M520 590 C 700 590, 700 320, 820 320"/>
+        <path class="wire" d="M1000 320 L 1120 320"/><path class="wire live" style="--d:2.2s" d="M1000 320 L 1120 320"/>
+      </svg>
+      <div class="src a left" style="top:0;--d:.4s"><span class="em">📝</span><div>Текст объявления<small>вставить или переслать</small></div></div>
+      <div class="src a left" style="top:135px;--d:.55s"><span class="em">🖼️</span><div>Скриншот<small>ИИ сам прочитает текст</small></div></div>
+      <div class="src a left" style="top:270px;--d:.7s"><span class="em">🎙️</span><div>Голосовое<small>на таджикском или русском</small></div></div>
+      <div class="src a left" style="top:405px;--d:.85s"><span class="em">📲</span><div>«Поделиться» из WhatsApp<small>и из IMO — одно нажатие</small></div></div>
+      <div class="src a left" style="top:540px;--d:1s"><span class="em">✈️</span><div>Telegram-бот<small>понимает уличный таджикский</small></div></div>
+      <div class="hub a pop" style="--d:1.1s"><svg viewBox="0 0 512 512"><use href="#logo"/></svg></div>
+      <div class="out a right" style="--d:2.3s">
+        <h3>Ответ за секунды —<br><span class="grad">понятным языком</span></h3>
+        <ul><li>Уровень риска и причины</li><li>Цитаты из объявления</li><li>Готовый ответ вербовщику</li><li>Куда обратиться бесплатно</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Как работает -->
+  <section class="slide" data-sec="25" data-notes="Что внутри. Первый слой — ИИ Gemini читает текст, скриншот или голос. Второй — правила-страховка: если ИИ недоступен, проверка всё равно работает. Третий — база жалоб: если на этот номер или карту уже жаловались, мы скажем. Четвёртый — закон РТ «О миграции» и соглашения: 241 фрагмент, ссылаемся только на реальные статьи. И пятый — проверка в интернете. Результат: высокий риск, причины с цитатами и вежливый ответ «пришлите договор и лицензию».">
+    <div class="row">
+      <div class="col" style="flex:1">
+        <div class="kicker a">Как это работает</div>
+        <h2 class="a" style="--d:.15s">Пять слоёв <span class="grad">защиты</span></h2>
+        <div class="layers">
+          <div class="layer a left" style="--d:.5s"><span class="n">1</span><div><b>ИИ читает всё</b><span>текст, скриншот, голос — Gemini</span></div></div>
+          <div class="layer a left" style="--d:.8s"><span class="n">2</span><div><b>Правила-страховка</b><span>проверка работает даже без ИИ и интернета у ИИ</span></div></div>
+          <div class="layer a left" style="--d:1.1s"><span class="n">3</span><div><b>База жалоб</b><span>номера и карты мошенников — хранятся только хэшем</span></div></div>
+          <div class="layer a left" style="--d:1.4s"><span class="n">4</span><div><b>Закон РТ и соглашения</b><span>241 фрагмент — только реальные статьи</span></div></div>
+          <div class="layer a left" style="--d:1.7s"><span class="n">5</span><div><b>Проверка в интернете</b><span>соцсети, отзывы, реестры, сайты вакансий</span></div></div>
+        </div>
+      </div>
+      <div class="card a right" style="--d:.4s">
+        <div class="gauge">
+          <svg viewBox="0 0 600 260">
+            <defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="#47cd89"/><stop offset=".5" stop-color="#fdb022"/><stop offset="1" stop-color="#f04438"/></linearGradient></defs>
+            <path d="M70 230 A230 230 0 0 1 530 230" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="34" stroke-linecap="round"/>
+            <path d="M70 230 A230 230 0 0 1 530 230" fill="none" stroke="url(#gg)" stroke-width="34" stroke-linecap="round"/>
+            <g class="needle"><path d="M300 230 L300 40" stroke="#fff" stroke-width="10" stroke-linecap="round"/></g>
+            <circle cx="300" cy="230" r="22" fill="#fff"/>
+          </svg>
+        </div>
+        <div class="verdict a pop" style="--d:2.6s">ВЫСОКИЙ РИСК</div>
+        <div class="reason a" style="--d:3s"><i>!</i><div>Просят деньги до выезда<br><q>оплатите 3000 сомони за оформление</q></div></div>
+        <div class="reason a" style="--d:3.3s"><i>!</i><div>На эту карту уже жаловались</div></div>
+        <div class="reply a" style="--d:3.7s"><b>Готовый ответ</b>Пришлите, пожалуйста, трудовой договор и номер лицензии агентства. Без них я не плачу.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Проверка в интернете -->
+  <section class="slide" data-sec="18" data-notes="Новое: проверка в интернете. По одной вакансии мы ищем компанию и контакты в соцсетях, на сайтах отзывов о работодателях, в реестрах компаний, на сайтах вакансий, проверяем возраст сайта и страницу в Telegram. В живом тесте на сервере это заняло около четырёх секунд: аккаунт в Telegram удалён, на похожую компанию есть жалобы. Риск может только вырасти — мы никогда не пишем «100% безопасно».">
+    <div class="row">
+      <div class="radar a pop" style="--d:.1s">
+        <div class="disc"></div><div class="sweep"></div>
+        <div class="core">ООО «СтройГрупп»<small>@stroygrupp_rabota</small></div>
+        <span class="pt" style="left:50%;top:6%;--d:.5s;--h:.4s">Google и сайты</span>
+        <span class="pt" style="left:80%;top:16%;--d:.6s;--h:.7s">Instagram</span>
+        <span class="pt found" style="left:90%;top:38%;--d:.7s;--h:.95s">Telegram</span>
+        <span class="pt" style="left:90%;top:62%;--d:.8s;--h:1.25s">Facebook</span>
+        <span class="pt" style="left:80%;top:84%;--d:.9s;--h:1.5s">VK · OK</span>
+        <span class="pt found" style="left:52%;top:95%;--d:1s;--h:1.8s">отзывы о работодателях</span>
+        <span class="pt" style="left:18%;top:84%;--d:1.1s;--h:2.1s">реестры компаний</span>
+        <span class="pt" style="left:10%;top:62%;--d:1.2s;--h:2.4s">сайты вакансий</span>
+        <span class="pt" style="left:10%;top:38%;--d:1.3s;--h:2.65s">TikTok · YouTube</span>
+        <span class="pt" style="left:20%;top:16%;--d:1.4s;--h:2.95s">возраст сайта</span>
+      </div>
+      <div class="col" style="flex:1">
+        <div class="kicker a">Новое</div>
+        <h2 class="a" style="--d:.15s">Ищем по <span class="grad">всему интернету</span></h2>
+        <div class="finds">
+          <div class="find a right" style="--d:1.8s"><span class="dot" style="background:var(--med)"></span><div>Аккаунт @stroygrupp_rabota в Telegram не найден<small>удалён или переименован — так часто делают мошенники</small></div></div>
+          <div class="find a right" style="--d:2.2s"><span class="dot" style="background:var(--med)"></span><div>Отзывы о похожей компании: задержка зарплаты, обман<small>вывод, совет и ссылки на источники — в той же проверке</small></div></div>
+                  </div>
+        <div class="stat-row">
+          <div class="stat a" style="--d:3s"><b>≈4 с</b><span>в живом тесте на сервере</span></div>
+          <div class="stat a" style="--d:3.2s"><b>12+</b><span>типов площадок</span></div>
+          <div class="stat a" style="--d:3.4s"><b>↑</b><span>риск может только вырасти</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Демо -->
+  <section class="slide demo" data-sec="45" data-notes="А теперь вживую. [Телефон на экран] Пересылаем сообщение через «Поделиться» → ONeSafe. Смотрим риск и причины. Нажимаем «Ответить» — вежливый запрос договора уходит обратно в WhatsApp. Если есть 10 секунд — показать Telegram-бота: «салом, чи хел?» → дружелюбный ответ, затем вакансия → проверка. Отсканируйте QR — всё уже работает.">
+    <div class="live a pop"><i></i>LIVE DEMO</div>
+    <h1 class="a" style="--d:.2s;margin-top:34px">Проверим <span class="grad">прямо сейчас</span></h1>
+    <div class="steps">
+      <div class="step a" style="--d:.5s"><div class="big">📲</div><b>Поделиться</b><span>сообщение из WhatsApp → ONeSafe</span></div>
+      <div class="arrow a fade" style="--d:.7s">→</div>
+      <div class="step a" style="--d:.8s"><div class="big">🛡️</div><b>Риск и причины</b><span>с цитатами и ссылками на закон</span></div>
+      <div class="arrow a fade" style="--d:1s">→</div>
+      <div class="step a" style="--d:1.1s"><div class="big">💬</div><b>Ответить</b><span>вежливый запрос договора — одной кнопкой</span></div>
+    </div>
+    <div class="qrs">
+      <div class="qr a pop" style="--d:1.5s"><div class="code"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25 25" class="segno"><path class="qrline" stroke="#1a070d" d="M0 0.5h7m3 0h1m2 0h3m2 0h7m-25 1h1m5 0h1m4 0h5m2 0h1m5 0h1m-25 1h1m1 0h3m1 0h1m3 0h1m1 0h1m2 0h1m2 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m3 0h1m1 0h1m1 0h1m3 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m3 0h2m1 0h4m1 0h1m1 0h3m1 0h1m-25 1h1m5 0h1m1 0h1m1 0h2m1 0h1m1 0h1m2 0h1m5 0h1m-25 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-16 1h2m1 0h1m1 0h1m-15 1h1m2 0h1m1 0h2m1 0h2m3 0h5m1 0h1m-20 1h2m1 0h3m3 0h2m2 0h1m3 0h2m5 0h1m-25 1h1m1 0h1m1 0h4m2 0h5m1 0h2m5 0h2m-22 1h1m3 0h4m2 0h1m1 0h2m1 0h1m-16 1h1m2 0h1m1 0h3m1 0h2m2 0h3m2 0h1m1 0h2m-21 1h1m2 0h5m5 0h3m1 0h2m1 0h1m-25 1h1m3 0h3m1 0h2m1 0h2m1 0h1m1 0h1m1 0h3m1 0h1m1 0h1m-24 1h2m2 0h1m1 0h2m2 0h1m1 0h1m2 0h1m3 0h1m2 0h1m-24 1h2m2 0h4m1 0h2m1 0h1m3 0h7m-15 1h1m4 0h1m1 0h2m3 0h2m2 0h1m-25 1h7m2 0h2m2 0h4m1 0h1m1 0h2m1 0h2m-25 1h1m5 0h1m1 0h1m2 0h2m1 0h1m1 0h1m3 0h3m-23 1h1m1 0h3m1 0h1m4 0h3m2 0h6m1 0h1m-24 1h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m6 0h4m-23 1h1m1 0h3m1 0h1m3 0h1m6 0h1m1 0h2m1 0h1m1 0h1m-25 1h1m5 0h1m2 0h2m1 0h5m4 0h1m-22 1h7m1 0h1m2 0h3m1 0h3m1 0h1m3 0h2"/></svg></div><div><b>onesafe.oneads.me</b><span>приложение — без установки</span></div></div>
+      <div class="qr a pop" style="--d:1.7s"><div class="code"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25 25" class="segno"><path class="qrline" stroke="#1a070d" d="M0 0.5h7m1 0h1m2 0h1m1 0h2m3 0h7m-25 1h1m5 0h1m1 0h6m4 0h1m5 0h1m-25 1h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h2m3 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m2 0h5m1 0h2m1 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m1 0h2m1 0h1m4 0h1m1 0h1m1 0h3m1 0h1m-25 1h1m5 0h1m2 0h2m1 0h2m4 0h1m5 0h1m-25 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-16 1h1m2 0h2m1 0h2m-17 1h1m2 0h7m1 0h1m2 0h1m1 0h2m2 0h1m1 0h3m-24 1h1m1 0h1m1 0h1m1 0h2m5 0h2m4 0h4m-24 1h1m5 0h2m1 0h1m1 0h2m1 0h3m3 0h2m2 0h1m-23 1h2m1 0h1m2 0h1m1 0h1m1 0h1m1 0h2m1 0h1m1 0h1m1 0h4m-25 1h1m3 0h1m1 0h1m2 0h1m2 0h1m2 0h2m1 0h1m5 0h1m-25 1h3m2 0h1m1 0h1m1 0h1m2 0h5m3 0h1m2 0h1m-24 1h2m2 0h1m1 0h1m2 0h1m2 0h1m1 0h4m2 0h5m-25 1h1m2 0h3m1 0h3m4 0h1m2 0h3m1 0h2m1 0h1m-25 1h1m1 0h2m1 0h5m1 0h1m1 0h1m1 0h6m1 0h2m-16 1h1m1 0h1m4 0h2m3 0h1m1 0h2m-24 1h7m1 0h2m1 0h1m1 0h1m2 0h1m1 0h1m1 0h1m3 0h1m-25 1h1m5 0h1m1 0h2m1 0h1m1 0h1m1 0h2m3 0h1m-21 1h1m1 0h3m1 0h1m1 0h1m2 0h10m-21 1h1m1 0h3m1 0h1m1 0h1m2 0h1m1 0h1m1 0h1m1 0h2m4 0h2m-25 1h1m1 0h3m1 0h1m4 0h3m2 0h2m2 0h5m-25 1h1m5 0h1m2 0h1m2 0h1m1 0h1m3 0h3m1 0h3m-25 1h7m1 0h1m2 0h2m2 0h2m1 0h1m2 0h1m2 0h1"/></svg></div><div><b>@tgonesafe_bot</b><span>Telegram-бот</span></div></div>
+    </div>
+  </section>
+
+  <!-- 7. Больше, чем проверка -->
+  <section class="slide" data-sec="14" data-notes="Кроме проверки: проверка карты или номера перед переводом денег, тренажёр — учимся говорить «нет» напористому вербовщику, памятки по 16 странам перед выездом, анонимная жалоба в одну кнопку и панель для IOM. Всё на трёх языках, без регистрации.">
+    <div class="kicker a">Больше, чем проверка</div>
+    <h2 class="a" style="--d:.15s">Защита на <span class="grad">каждом шаге</span></h2>
+    <div class="grid">
+      <div class="tile a pop" style="--d:.4s"><div class="em">💳</div><b>Карта перед оплатой</b><span>на этот номер уже жаловались? Узнай до перевода</span></div>
+      <div class="tile a pop" style="--d:.55s"><div class="em">🎭</div><b>Тренажёр</b><span>ИИ-«вербовщик» давит — учимся задавать правильные вопросы</span></div>
+      <div class="tile a pop" style="--d:.7s"><div class="em">🌍</div><b>Перед выездом</b><span>права и контакты помощи по 16 странам</span></div>
+      <div class="tile a pop" style="--d:.85s"><div class="em">🚩</div><b>Анонимная жалоба</b><span>одной кнопкой из результата проверки</span></div>
+      <div class="tile a pop" style="--d:1s"><div class="em">📊</div><b>Панель IOM</b><span>схемы обмана и повторяющиеся мошенники — в реальном времени</span></div>
+      <div class="tile a pop" style="--d:1.15s"><div class="em">🗣️</div><b>Говорит как свой</b><span>тоҷикӣ · русский · English, понимает латиницу и микс</span></div>
+    </div>
+    <div class="badges">
+      <span class="chip a" style="--d:1.4s">🔒 Без регистрации</span>
+      <span class="chip a" style="--d:1.5s">#️⃣ Карты — только хэш</span>
+      <span class="chip a" style="--d:1.6s">📱 Ставится с сайта, без Play Market</span>
+      <span class="chip a" style="--d:1.7s">✅ 156 автотестов</span>
+    </div>
+  </section>
+
+  <!-- 8. Закон и партнёры -->
+  <section class="slide" data-sec="15" data-notes="Два месяца назад принят новый Закон о миграции. Статья 22 требует реестр и рейтинг работодателей с учётом жалоб мигрантов, статья 38 — цифровые платформы для информирования. ONeSafe — работающий прототип такой платформы. Следующие шаги: банки — предупреждение при переводе на «засвеченную» карту, Минтруда — реестр лицензий агентств, и публикация в Play Market.">
+    <div class="kicker a">Закон уже требует это</div>
+    <h2 class="a" style="--d:.15s">Закон РТ «О миграции» <span class="grad">№ 2300</span></h2>
+    <div class="law">
+      <div class="art a left" style="--d:.4s"><div class="no">Статья 22</div><p>Реестр и рейтинг иностранных работодателей с учётом жалоб мигрантов</p><div class="ok">✓ Жалобы + панель IOM — уже работают</div></div>
+      <div class="art a right" style="--d:.6s"><div class="no">Статья 38</div><p>Цифровые платформы для информирования мигрантов и электронные реестры</p><div class="ok">✓ ONeSafe — готовый прототип такой платформы</div></div>
+    </div>
+    <div class="kicker sub a" style="--d:.9s">Следующие шаги</div>
+    <div class="next">
+      <div class="nx a" style="--d:1s"><b>🏦 Банки</b><span>API проверки карты: смена карты больше не спасает мошенника</span></div>
+      <div class="nx a" style="--d:1.15s"><b>🏛️ Минтруда</b><span>реестр лицензий агентств — загрузка одной командой</span></div>
+      <div class="nx a" style="--d:1.3s"><b>📲 Play Market</b><span>и бот в WhatsApp — тот же код, без переписывания</span></div>
+    </div>
+  </section>
+
+  <!-- 9. Финал -->
+  <section class="slide final" data-sec="10" data-notes="ONeSafe: проверь до того, как заплатишь. Всё уже работает — отсканируйте QR-код. Ташаккур! Спасибо! Будем рады вопросам.">
+    <div class="shield-wrap" style="width:170px;height:170px;margin-bottom:24px">
+      <div class="ring r2"></div><div class="ring"></div>
+      <svg class="shield" viewBox="0 0 512 512"><path class="body" d="M256 40l180 68v132c0 112-76 192-180 226C152 432 76 352 76 240V108z"/><path class="tick" d="M176 256l56 56 108-116"/></svg>
+    </div>
+    <div class="title-xl"><span style="--i:0">O</span><span style="--i:1">N</span><span style="--i:2">e</span><span class="grad" style="--i:3">S</span><span class="grad" style="--i:4">a</span><span class="grad" style="--i:5">f</span><span class="grad" style="--i:6">e</span></div>
+    <div class="big-tj a" style="--d:2.4s"><span class="grad">Санҷед пеш аз пардохт.</span></div>
+    <div class="lead a" style="--d:2.6s;margin:16px auto 0">Проверь до того, как заплатишь.</div>
+    <div class="qrs" style="justify-content:center">
+      <div class="qr a pop" style="--d:2.9s"><div class="code"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25 25" class="segno"><path class="qrline" stroke="#1a070d" d="M0 0.5h7m3 0h1m2 0h3m2 0h7m-25 1h1m5 0h1m4 0h5m2 0h1m5 0h1m-25 1h1m1 0h3m1 0h1m3 0h1m1 0h1m2 0h1m2 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m3 0h1m1 0h1m1 0h1m3 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m3 0h2m1 0h4m1 0h1m1 0h3m1 0h1m-25 1h1m5 0h1m1 0h1m1 0h2m1 0h1m1 0h1m2 0h1m5 0h1m-25 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-16 1h2m1 0h1m1 0h1m-15 1h1m2 0h1m1 0h2m1 0h2m3 0h5m1 0h1m-20 1h2m1 0h3m3 0h2m2 0h1m3 0h2m5 0h1m-25 1h1m1 0h1m1 0h4m2 0h5m1 0h2m5 0h2m-22 1h1m3 0h4m2 0h1m1 0h2m1 0h1m-16 1h1m2 0h1m1 0h3m1 0h2m2 0h3m2 0h1m1 0h2m-21 1h1m2 0h5m5 0h3m1 0h2m1 0h1m-25 1h1m3 0h3m1 0h2m1 0h2m1 0h1m1 0h1m1 0h3m1 0h1m1 0h1m-24 1h2m2 0h1m1 0h2m2 0h1m1 0h1m2 0h1m3 0h1m2 0h1m-24 1h2m2 0h4m1 0h2m1 0h1m3 0h7m-15 1h1m4 0h1m1 0h2m3 0h2m2 0h1m-25 1h7m2 0h2m2 0h4m1 0h1m1 0h2m1 0h2m-25 1h1m5 0h1m1 0h1m2 0h2m1 0h1m1 0h1m3 0h3m-23 1h1m1 0h3m1 0h1m4 0h3m2 0h6m1 0h1m-24 1h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m6 0h4m-23 1h1m1 0h3m1 0h1m3 0h1m6 0h1m1 0h2m1 0h1m1 0h1m-25 1h1m5 0h1m2 0h2m1 0h5m4 0h1m-22 1h7m1 0h1m2 0h3m1 0h3m1 0h1m3 0h2"/></svg></div><div><b>onesafe.oneads.me</b><span>уже работает</span></div></div>
+      <div class="qr a pop" style="--d:3.1s"><div class="code"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25 25" class="segno"><path class="qrline" stroke="#1a070d" d="M0 0.5h7m1 0h1m2 0h1m1 0h2m3 0h7m-25 1h1m5 0h1m1 0h6m4 0h1m5 0h1m-25 1h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h2m3 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m2 0h5m1 0h2m1 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m1 0h2m1 0h1m4 0h1m1 0h1m1 0h3m1 0h1m-25 1h1m5 0h1m2 0h2m1 0h2m4 0h1m5 0h1m-25 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-16 1h1m2 0h2m1 0h2m-17 1h1m2 0h7m1 0h1m2 0h1m1 0h2m2 0h1m1 0h3m-24 1h1m1 0h1m1 0h1m1 0h2m5 0h2m4 0h4m-24 1h1m5 0h2m1 0h1m1 0h2m1 0h3m3 0h2m2 0h1m-23 1h2m1 0h1m2 0h1m1 0h1m1 0h1m1 0h2m1 0h1m1 0h1m1 0h4m-25 1h1m3 0h1m1 0h1m2 0h1m2 0h1m2 0h2m1 0h1m5 0h1m-25 1h3m2 0h1m1 0h1m1 0h1m2 0h5m3 0h1m2 0h1m-24 1h2m2 0h1m1 0h1m2 0h1m2 0h1m1 0h4m2 0h5m-25 1h1m2 0h3m1 0h3m4 0h1m2 0h3m1 0h2m1 0h1m-25 1h1m1 0h2m1 0h5m1 0h1m1 0h1m1 0h6m1 0h2m-16 1h1m1 0h1m4 0h2m3 0h1m1 0h2m-24 1h7m1 0h2m1 0h1m1 0h1m2 0h1m1 0h1m1 0h1m3 0h1m-25 1h1m5 0h1m1 0h2m1 0h1m1 0h1m1 0h2m3 0h1m-21 1h1m1 0h3m1 0h1m1 0h1m2 0h10m-21 1h1m1 0h3m1 0h1m1 0h1m2 0h1m1 0h1m1 0h1m1 0h2m4 0h2m-25 1h1m1 0h3m1 0h1m4 0h3m2 0h2m2 0h5m-25 1h1m5 0h1m2 0h1m2 0h1m1 0h1m3 0h3m1 0h3m-25 1h7m1 0h1m2 0h2m2 0h2m1 0h1m2 0h1m2 0h1"/></svg></div><div><b>@tgonesafe_bot</b><span>Telegram</span></div></div>
+    </div>
+    <div class="tag a" style="--d:3.5s;margin-top:34px">Ташаккур! · Спасибо!</div>
+  </section>
+
+  <div id="hud"><div class="brand"><svg viewBox="0 0 512 512"><use href="#logo"/></svg>ONeSafe</div><div><span id="count"></span> &nbsp; <span id="timer">0:00 / 3:00</span></div></div>
+  <div id="progress"></div>
+</div>
+<div id="notes"><div class="meta" id="notes-meta"></div><div id="notes-text"></div></div>
+<div id="help">← → пробел — слайды · F — весь экран · N — заметки · T — таймер · R — заново</div>
+
+<script>
+(() => {
+  const stage = document.getElementById('stage');
+  const slides = [...document.querySelectorAll('.slide')];
+  const total = slides.reduce((s, el) => s + +el.dataset.sec, 0);
+  const bar = document.getElementById('slidebar');
+  slides.forEach(s => { const i = document.createElement('i'); i.style.setProperty('--s', s.dataset.sec); bar.appendChild(i); });
+  const ticks = [...bar.children];
+  let cur = -1, started = null, slideStart = 0, flagTimer;
+
+  function fit() {
+    const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transform = `translate(-50%, -50%) scale(${k})`;
+  }
+  addEventListener('resize', fit); fit();
+
+  function go(n) {
+    n = Math.max(0, Math.min(slides.length - 1, n));
+    if (n === cur) return;
+    if (started === null && cur !== -1) started = Date.now();
+    slides.forEach((s, i) => { s.classList.toggle('past', i < n); });
+    const prev = slides[cur];
+    if (prev) { prev.classList.remove('active', 'flagged'); }
+    const el = slides[n];
+    void el.offsetWidth; // перезапуск анимаций
+    el.classList.add('active');
+    clearTimeout(flagTimer);
+    if (el.dataset.flagAt) flagTimer = setTimeout(() => el.classList.add('flagged'), +el.dataset.flagAt);
+    cur = n; slideStart = Date.now();
+    ticks.forEach((t, i) => { t.classList.toggle('done', i < n); t.classList.toggle('on', i === n); });
+    document.getElementById('count').textContent = `${n + 1} / ${slides.length}`;
+    document.getElementById('progress').style.width = `${(n / (slides.length - 1)) * 100}%`;
+    document.getElementById('notes-meta').textContent = `Слайд ${n + 1} · ~${el.dataset.sec} с`;
+    document.getElementById('notes-text').textContent = el.dataset.notes || '';
+    history.replaceState(null, '', `#${n + 1}`);
+  }
+
+  const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  function tick() {
+    const t = document.getElementById('timer');
+    const el = (started ? (Date.now() - started) / 1000 : 0);
+    t.textContent = `${fmt(el)} / ${fmt(total)}`;
+    // где мы должны быть по плану
+    const planned = slides.slice(0, cur + 1).reduce((s, x) => s + +x.dataset.sec, 0);
+    t.classList.toggle('over', started && el > planned && el <= total);
+    t.classList.toggle('late', el > total);
+    const p = Math.min(1, (Date.now() - slideStart) / 1000 / +slides[cur].dataset.sec);
+    ticks[cur].style.setProperty('--p', p);
+    requestAnimationFrame(tick);
+  }
+
+  addEventListener('keydown', e => {
+    const k = e.key;
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(k)) { e.preventDefault(); go(cur + 1); }
+    else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); go(cur - 1); }
+    else if (k === 'Home') go(0);
+    else if (k === 'End') go(slides.length - 1);
+    else if (k === 'f' || k === 'F' || k === 'а' || k === 'А') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+    else if (k === 'n' || k === 'N' || k === 'т' || k === 'Т') document.getElementById('notes').classList.toggle('open');
+    else if (k === 't' || k === 'T' || k === 'е' || k === 'Е') { started = Date.now(); }
+    else if (k === 'r' || k === 'R' || k === 'к' || k === 'К') { const c = cur; cur = -1; slides[c].classList.remove('active'); go(c); }
+    else if (/^[1-9]$/.test(k)) go(+k - 1);
+  });
+  stage.addEventListener('click', e => go(cur + (e.clientX > innerWidth / 3 ? 1 : -1)));
+  let touchX = null;
+  addEventListener('touchstart', e => { touchX = e.touches[0].clientX; }, { passive: true });
+  addEventListener('touchend', e => { if (touchX === null) return; const dx = e.changedTouches[0].clientX - touchX; if (Math.abs(dx) > 50) go(cur + (dx < 0 ? 1 : -1)); touchX = null; });
+
+  let idle; addEventListener('mousemove', () => { document.body.classList.remove('hide-cursor'); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add('hide-cursor'), 2000); });
+  setTimeout(() => document.getElementById('help').style.opacity = 0, 5000);
+
+  go(Math.max(0, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

@@ -121,10 +121,11 @@ def test_search_keeps_only_grounded_lines(monkeypatch):
         async with client_with(handler) as http:
             return await webcheck.web_search("Пишите +992 93 555 66 70, карта [скрыто]", "ru", http)
 
-    findings, queries, entry = run(go())
+    out = run(go())
+    findings = out.findings
     assert [f.level for f in findings] == ["high", "info"]  # the unsupported MEDIUM line is dropped
-    assert findings[0].sources[0].url == "https://real.example/r/1" and findings[0].sources[0].title == "forum.example"
-    assert queries == ["q1"] and entry == "<div>chip</div>"
+    assert findings[0].sources[0].url == "https://real.example/r/1" and findings[0].sources[0].title == "real.example"
+    assert out.queries == ["q1"] and out.entry_html == "<div>chip</div>"
 
 
 @pytest.fixture
@@ -161,13 +162,16 @@ def test_endpoint_search_raises_risk_and_caches(client, no_network, monkeypatch)
     async def fake_web_search(t, lang, http):
         calls.append(1)
         src = [webcheck.WebSource(title="forum.example", url="https://forum.example/1")]
-        return [WebFinding(kind="web", level="high", text="Жалобы на этот номер", sources=src)], ["q"], None
+        f = WebFinding(kind="web", level="high", text="Жалобы на этот номер", sources=src)
+        return webcheck.SearchOut([f], ["q"], None, ("web",), "Есть жалобы.", "Не платите.", "Пришлите договор.")
 
     monkeypatch.setattr(webcheck, "web_search", fake_web_search)
     monkeypatch.setattr(type(webcheck.llm), "available", property(lambda self: True))
     d = client.post(f"/api/checks/{check['check_id']}/web?lang=ru").json()
     assert d["status"] == "done" and d["risk_level"] == "high" and d["raised"] is (check["risk_level"] != "high")
     assert d["findings"][0]["level"] == "high"
+    assert d["conclusion"] == "Есть жалобы." and d["advice"] == "Не платите." and d["suggested_reply"]
+    assert d["platforms"][0] == {"platform": "web", "name": "другие сайты", "found": 1}
     again = client.post(f"/api/checks/{check['check_id']}/web?lang=ru").json()
     assert again == d and len(calls) == 1  # cached
 
@@ -179,60 +183,97 @@ def test_endpoint_not_job_and_missing(client, no_network):
     assert client.post("/api/checks/999999/web").status_code == 404
 
 
-def test_tavily_search_with_sources_only(monkeypatch):
-    from app.services.webcheck import _Queries, _Summary
+def test_search_plan_covers_platforms_within_budget():
+    plan = webcheck.plan_searches(
+        "Звоните +992 93 555 66 70, карта 4111 1111 1111 1111", ["ООО «Стройинвест»"], "Москва"
+    )
+    assert plan[:3] == [
+        ("web", '"Стройинвест" Москва отзывы мошенники'),
+        ("social", '"Стройинвест"'),
+        ("directories", '"Стройинвест"'),
+    ]
+    assert ("web", '"+992935556670"') in plan and len(plan) <= webcheck.settings.WEB_MAX_SEARCHES
+    assert not any("4111" in q for _, q in plan)  # cards are never searched
+    assert webcheck.plan_searches("Пишите в личку", [], None) == []
+
+
+def test_platform_of():
+    assert webcheck.platform_of("https://www.instagram.com/stroy_invest/") == "instagram"
+    assert webcheck.platform_of("https://m.vk.com/club1") == "vk"
+    assert webcheck.platform_of("https://antijob.net/x") == "reviews"
+    assert webcheck.platform_of("https://www.rusprofile.ru/id/1") == "registry"
+    assert webcheck.platform_of("https://example.org/") == "web"
+
+
+def test_tavily_search_reports_platforms_conclusion_and_reply(monkeypatch):
+    import json
+
+    from app.services.webcheck import _Entities, _Read
 
     monkeypatch.setattr(webcheck.settings, "TAVILY_API_KEY", "tvly-test")
     asked = []
 
     async def fake_json(contents, schema, **kw):
-        if schema is _Queries:
-            return _Queries(queries=['"+992935556670" мошенник', "4111 1111 1111 1111"])  # a card query is dropped
-        assert "[1] Осторожно" in contents[0] and "forum.example/t/1" in contents[0]
-        return _Summary(
+        if schema is _Entities:
+            return _Entities(companies=["Стройинвест"], place="Москва")
+        listing = contents[0]
+        assert "[1] (Instagram)" in listing and "[2] (отзывы о работодателях)" in listing
+        return _Read(
             findings=[
                 {
                     "level": "high",
-                    "text": "На форуме предупреждают: этот номер берёт деньги за оформление.",
-                    "sources": [1],
+                    "text": "На antijob пишут, что Стройинвест не платит и берёт деньги.",
+                    "sources": [2],
                 },
+                {"level": "info", "text": "У компании есть страница в Instagram.", "sources": [1]},
                 {"level": "medium", "text": "Без источника.", "sources": []},
-                {"level": "info", "text": "Номер источника вне списка.", "sources": [9]},
-            ]
+            ],
+            conclusion="Есть жалобы сотрудников. Подробнее: https://evil.example",
+            advice="Не платите до договора.",
+            suggested_reply="Здравствуйте, я видел отзывы о невыплатах. Пришлите договор и лицензию.",
         )
 
     def handler(r):
-        import json
-
         body = json.loads(r.content)
-        asked.append(body["query"])
-        assert r.headers["authorization"] == "Bearer tvly-test"
-        return httpx.Response(
-            200,
-            json={"results": [{"title": "Осторожно, мошенники", "url": "https://forum.example/t/1", "content": "..."}]},
-        )
+        asked.append((body["query"], tuple(body.get("include_domains") or ())))
+        if "instagram.com" in body.get("include_domains", []):
+            results = [{"title": "stroyinvest", "url": "https://www.instagram.com/stroyinvest/", "content": "..."}]
+        elif "antijob.net" in body.get("include_domains", []):
+            results = [{"title": "Отзывы", "url": "https://antijob.net/stroyinvest", "content": "..."}]
+        else:
+            results = []
+        return httpx.Response(200, json={"results": results})
 
     monkeypatch.setattr(webcheck.llm, "generate_json", fake_json)
 
     async def go():
         async with client_with(handler) as http:
-            return await webcheck.search_tavily("Звоните +992 93 555 66 70", "ru", http)
+            return await webcheck.search_tavily("Стройинвест, Москва, склад. Пишите в WhatsApp", "ru", http)
 
-    findings, queries, entry = run(go())
-    assert asked == ['"+992935556670" мошенник'] and queries == asked and entry is None
-    assert len(findings) == 1 and findings[0].level == "high"
-    assert findings[0].sources[0].title == "forum.example" and findings[0].sources[0].url == "https://forum.example/t/1"
+    out = run(go())
+    assert [q for q, _ in asked] == ['"Стройинвест" Москва отзывы мошенники', '"Стройинвест"', '"Стройинвест"']
+    assert asked[0][1] == () and "instagram.com" in asked[1][1] and "antijob.net" in asked[2][1]
+    assert [f.level for f in out.findings] == ["high", "info"]  # the unsourced one is dropped
+    assert out.findings[0].sources[0].platform == "reviews"
+    assert out.findings[0].sources[0].platform_name == "отзывы о работодателях"
+    assert "https://" not in out.conclusion and out.advice and "договор" in out.reply
+    assert "instagram" in out.searched_platforms and "registry" in out.searched_platforms
+
+    plats = webcheck._platforms(out, out.findings, "ru")  # found ones first, the rest searched with 0
+    assert plats[0].found == 1 and {p.platform for p in plats} >= {"web", "instagram", "facebook", "reviews"}
 
 
-def test_tavily_without_model_uses_the_numbers(monkeypatch):
+def test_tavily_without_model_searches_numbers_only(monkeypatch):
     monkeypatch.setattr(webcheck.settings, "TAVILY_API_KEY", "tvly-test")
 
     async def down(*a, **kw):
         raise webcheck.LLMError("quota")
 
     monkeypatch.setattr(webcheck.llm, "generate_json", down)
-    assert webcheck.fallback_queries("Пишите +992 93 555 66 70 или @hr_job, сайт job-24.ru") == [
-        '"+992935556670"',
-        "job-24.ru",
-        "@hr_job",
-    ]
+
+    async def go():
+        async with client_with(lambda r: httpx.Response(200, json={"results": []})) as http:
+            return await webcheck.search_tavily("Пишите +992 93 555 66 70", "ru", http)
+
+    out = run(go())
+    assert out.queries[0] == '"+992935556670"' and out.findings == []

@@ -13,6 +13,7 @@ import asyncio
 import json
 import logging
 import re
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Literal
@@ -22,7 +23,7 @@ from pydantic import BaseModel, Field
 
 from app.config import settings
 from app.db import get_db, transaction, utcnow
-from app.schemas import WebCheck, WebFinding, WebSource
+from app.schemas import WebCheck, WebFinding, WebPlatform, WebSource
 from app.services import texts, web_texts
 from app.services.extractor import CARD_RE, extract, mask_cards
 from app.services.llm import LLMError, llm
@@ -57,21 +58,12 @@ def _prompt() -> str:
     return (settings.PROMPTS_DIR / "web_search.txt").read_text(encoding="utf-8")
 
 
-class _Queries(BaseModel):
-    queries: list[str] = Field(default_factory=list)
-
-
 class _Found(BaseModel):
     level: Literal["high", "medium", "info"]
     text: str
     sources: list[int] = Field(default_factory=list)
 
 
-class _Summary(BaseModel):
-    findings: list[_Found] = Field(default_factory=list)
-
-
-MAX_QUERIES = 3
 RESULTS_PER_QUERY = 5
 
 LINE_RE = re.compile(r"^\s*(?:[-*•]\s*)?\[(HIGH|MEDIUM|INFO|NONE)\]\s*(.*)$", re.I)
@@ -267,8 +259,8 @@ async def _real_url(uri: str, http: httpx.AsyncClient) -> str:
         return uri
 
 
-async def web_search(text: str, lang: str, http: httpx.AsyncClient) -> tuple[list[WebFinding], list[str], str | None]:
-    """(findings with sources, queries, search entry point html). Raises LLMError when search is unavailable."""
+async def web_search(text: str, lang: str, http: httpx.AsyncClient) -> SearchOut:
+    """Gemini + Google Search grounding (paid Gemini plan). Raises LLMError when search is unavailable."""
     prompt = _prompt().replace("{lang_name}", texts.LANG_NAMES[lang]).replace("{text}", text[:MAX_TEXT])
     resp = await llm.search(prompt, timeout=settings.WEB_CHECK_TIMEOUT_S - 5)
     cand = (resp.candidates or [None])[0]
@@ -295,19 +287,71 @@ async def web_search(text: str, lang: str, http: httpx.AsyncClient) -> tuple[lis
 
     used = sorted({i for _, _, idx in findings for i in idx if i < len(chunks)})
     urls = await asyncio.gather(*(_real_url(chunks[i].web.uri, http) for i in used))
-    by_index = {
-        i: WebSource(title=(chunks[i].web.title or "")[:80] or "web", url=u) for i, u in zip(used, urls, strict=True)
-    }
+    by_index = {i: _source(u, lang) for i, u in zip(used, urls, strict=True)}
     out: list[WebFinding] = []
     for level, body, idx in findings:
         sources = [by_index[i] for i in sorted(idx) if i in by_index][:3]
         if not sources:  # not backed by a found page → not shown (the model must not have the last word)
             continue
         out.append(WebFinding(kind="web", level=level, text=mask_cards(body)[:400], sources=sources))
-    return out[:5], queries, entry_html
+    return SearchOut(out[:5], queries, entry_html, ("web",))
 
 
 # ---------------------------------------------------------------- Tavily search + Gemini reading the results
+
+# Where a found page is. Order matters: the first match wins.
+PLATFORM_DOMAINS: list[tuple[str, tuple[str, ...]]] = [
+    ("instagram", ("instagram.com",)),
+    ("facebook", ("facebook.com", "fb.com")),
+    ("vk", ("vk.com", "vk.ru")),
+    ("ok", ("ok.ru",)),
+    ("telegram", ("t.me", "telegram.me")),
+    ("tiktok", ("tiktok.com",)),
+    ("youtube", ("youtube.com", "youtu.be")),
+    ("reviews", ("antijob.net", "pravda-sotrudnikov.ru", "otzovik.com", "irecommend.ru", "dreamjob.ru", "pikabu.ru")),
+    ("registry", ("rusprofile.ru", "list-org.com", "zachestnyibiznes.ru", "checko.ru", "egrul.nalog.ru")),
+    ("jobs", ("hh.ru", "trudvsem.ru", "superjob.ru", "rabota.ru", "avito.ru", "somon.tj")),
+    ("maps", ("2gis.ru", "2gis.kz", "yell.ru")),
+]
+SOCIAL = ("instagram", "facebook", "vk", "ok", "telegram", "tiktok", "youtube")
+DIRECTORIES = ("reviews", "registry", "jobs", "maps")
+# One search per group: the whole web, social networks, reviews / registries / job sites / maps.
+GROUPS: dict[str, tuple[str, ...]] = {"web": ("web",), "social": SOCIAL, "directories": DIRECTORIES}
+
+
+def _domains_of(platforms: tuple[str, ...]) -> list[str]:
+    return [d for key, ds in PLATFORM_DOMAINS if key in platforms for d in ds]
+
+
+def platform_of(url: str) -> str:
+    host = _site(url).lower()
+    for key, domains in PLATFORM_DOMAINS:
+        if any(host == d or host.endswith("." + d) for d in domains):
+            return key
+    return "web"
+
+
+class _Entities(BaseModel):
+    companies: list[str] = Field(default_factory=list)
+    place: str | None = None
+
+
+class _Read(BaseModel):
+    findings: list[_Found] = Field(default_factory=list)
+    conclusion: str = ""
+    advice: str = ""
+    suggested_reply: str = ""
+
+
+@dataclass
+class SearchOut:
+    findings: list[WebFinding]
+    queries: list[str]
+    entry_html: str | None = None
+    searched_platforms: tuple[str, ...] = ()
+    conclusion: str | None = None
+    advice: str | None = None
+    reply: str | None = None
 
 
 @lru_cache(maxsize=4)
@@ -315,44 +359,82 @@ def _load(name: str) -> str:
     return (settings.PROMPTS_DIR / name).read_text(encoding="utf-8")
 
 
-def fallback_queries(text: str) -> list[str]:
-    """Without the model: the phone numbers, sites and @names as they are."""
-    phones = [f'"{i.value}"' for i in extract(text) if i.kind == "phone"]
-    return (phones + domains_in(text) + [f"@{n}" for n in usernames_in(text)])[:MAX_QUERIES]
+LEGAL_FORM_RE = re.compile(r"^(?:ООО|ОАО|ЗАО|ПАО|АО|ИП|ТОО|ЧП|LLC|Ltd\.?|Inc\.?)\s+", re.I)
 
 
-async def tavily(query: str, http: httpx.AsyncClient) -> list[dict]:
+def company_name(name: str | None) -> str:
+    """'ООО «Стройинвест»' → 'Стройинвест' (quotes and legal form only get in the way of search)."""
+    n = re.sub(r"[«»\"“”„']", "", name or "").strip()
+    return LEGAL_FORM_RE.sub("", n).strip()[:80]
+
+
+def plan_searches(text: str, companies: list[str], place: str | None) -> list[tuple[str, str]]:
+    """(group, query) pairs within the budget: the main subject in every group, the next ones on the web."""
+    clean = [n for n in (company_name(c) for c in companies) if n]
+    subjects: list[tuple[str, str]] = [(f'"{c}"', "company") for c in clean[:2]]
+    subjects += [(f'"{i.value}"', "phone") for i in extract(text) if i.kind == "phone"][:2]
+    subjects += [(d, "site") for d in domains_in(text)[:1]] + [(f"@{n}", "tg") for n in usernames_in(text)[:1]]
+    plan: list[tuple[str, str]] = []
+    for n, (subject, kind) in enumerate(subjects):
+        web = f"{subject} {place or ''} отзывы мошенники".replace("  ", " ") if kind == "company" else subject
+        groups = [("web", web), ("social", subject), ("directories", subject)]
+        plan += groups if n == 0 else groups[:2] if n == 1 else groups[:1]
+    seen: set[tuple[str, str]] = set()
+    out = [p for p in plan if not (p in seen or seen.add(p))]
+    return [(g, q) for g, q in out if not CARD_RE.search(q)][: settings.WEB_MAX_SEARCHES]
+
+
+async def tavily(query: str, http: httpx.AsyncClient, domains: list[str] | None = None) -> list[dict]:
+    body: dict = {"query": query, "search_depth": "basic", "max_results": RESULTS_PER_QUERY, "include_answer": False}
+    if domains:
+        body["include_domains"] = domains
     r = await http.post(
         "https://api.tavily.com/search",
         headers={"Authorization": f"Bearer {settings.TAVILY_API_KEY}"},
-        json={"query": query, "search_depth": "basic", "max_results": RESULTS_PER_QUERY, "include_answer": False},
+        json=body,
         timeout=15,
     )
     if r.status_code >= 400:
         raise LLMError(f"tavily {r.status_code}")
-    return [x for x in r.json().get("results", []) if x.get("url", "").startswith("http")]
+    return [x for x in r.json().get("results", []) if str(x.get("url", "")).startswith("http")]
 
 
-async def search_tavily(text: str, lang: str, http: httpx.AsyncClient) -> tuple[list[WebFinding], list[str], None]:
+def _source(url: str, lang: str) -> WebSource:
+    key = platform_of(url)
+    return WebSource(title=_site(url), url=url, platform=key, platform_name=web_texts.platform_name(key, lang))
+
+
+async def search_tavily(text: str, lang: str, http: httpx.AsyncClient) -> SearchOut:
     try:
-        q = await llm.generate_json([_load("web_queries.txt").replace("{text}", text[:MAX_TEXT])], _Queries, timeout=15)
-        queries = [x.strip()[:200] for x in q.queries if x and x.strip() and not CARD_RE.search(x)][:MAX_QUERIES]
+        ent = await llm.generate_json(
+            [_load("web_queries.txt").replace("{text}", text[:MAX_TEXT])], _Entities, timeout=15
+        )
+        companies, place = ent.companies, ent.place
     except LLMError:
-        queries = fallback_queries(text)
-    if not queries:
-        return [], [], None
-    batches = await asyncio.gather(*(tavily(x, http) for x in queries), return_exceptions=True)
+        companies, place = [], None  # without the model: phones, sites and @names only
+    plan = plan_searches(text, companies, place)
+    if not plan:
+        return SearchOut([], [])
+    batches = await asyncio.gather(
+        *(tavily(q, http, None if g == "web" else _domains_of(GROUPS[g])) for g, q in plan), return_exceptions=True
+    )
     if all(isinstance(b, Exception) for b in batches):
         raise LLMError("search failed")
+    searched = tuple(
+        dict.fromkeys(p for (g, _), b in zip(plan, batches, strict=True) if isinstance(b, list) for p in GROUPS[g])
+    )
     results: list[dict] = []
     for b in batches:
         for x in b if isinstance(b, list) else []:
             if x["url"] not in {r["url"] for r in results}:
                 results.append(x)
+    queries = [q for _, q in plan]
     if not results:
-        return [], queries, None
+        return SearchOut([], queries, searched_platforms=searched)
+    results = results[:20]
     listing = "\n\n".join(
-        f"[{n}] {r.get('title', '')[:150]}\n{r['url']}\n{(r.get('content') or '')[:600]}"
+        f"[{n}] ({web_texts.platform_name(platform_of(r['url']), 'ru')}) {r.get('title', '')[:150]}\n{r['url']}\n"
+        f"{(r.get('content') or '')[:500]}"
         for n, r in enumerate(results, 1)
     )
     prompt = (
@@ -361,16 +443,36 @@ async def search_tavily(text: str, lang: str, http: httpx.AsyncClient) -> tuple[
         .replace("{text}", text[:MAX_TEXT])
         .replace("{results}", listing)
     )
-    summary = await llm.generate_json([prompt], _Summary, timeout=25)
+    read = await llm.generate_json([prompt], _Read, timeout=30)
     out: list[WebFinding] = []
-    for f in summary.findings[:5]:
+    for f in read.findings[:5]:
         idx = [i for i in dict.fromkeys(f.sources) if 1 <= i <= len(results)][:3]
         body = (mask_cards(f.text.strip()) or "")[:400]
         if not idx or not body:  # no page behind it → not shown
             continue
-        sources = [WebSource(title=_site(results[i - 1]["url"]), url=results[i - 1]["url"]) for i in idx]
-        out.append(WebFinding(kind="web", level=f.level, text=body, sources=sources))
-    return out, queries, None
+        out.append(
+            WebFinding(
+                kind="web", level=f.level, text=body, sources=[_source(results[i - 1]["url"], lang) for i in idx]
+            )
+        )
+
+    def clean(s: str, n: int) -> str | None:
+        s = _URL_RE.sub("", mask_cards(s.strip()) or "").strip()
+        return s[:n] or None
+
+    return SearchOut(
+        out,
+        queries,
+        None,
+        searched,
+        clean(read.conclusion, 400),
+        clean(read.advice, 300),
+        clean(read.suggested_reply, 500),
+    )
+
+
+# Model texts must not carry links (sources are shown separately) — strip any URL it writes.
+_URL_RE = re.compile(r"https?://\S+")
 
 
 def _site(url: str) -> str:
@@ -379,6 +481,18 @@ def _site(url: str) -> str:
 
 
 # ---------------------------------------------------------------- the check
+
+
+def _platforms(found: SearchOut, findings: list[WebFinding], lang: str) -> list[WebPlatform]:
+    """Every platform we searched, with how many found pages about this offer; found ones first."""
+    pages: dict[str, set[str]] = {}
+    for f in findings:
+        for src in f.sources:
+            if f.kind == "web":
+                pages.setdefault(src.platform, set()).add(src.url)
+    keys = list(dict.fromkeys([*found.searched_platforms, *pages]))
+    out = [WebPlatform(platform=k, name=web_texts.platform_name(k, lang), found=len(pages.get(k, ()))) for k in keys]
+    return sorted(out, key=lambda p: -p.found)
 
 
 def _raise(risk: str, findings: list[WebFinding]) -> str:
@@ -396,7 +510,7 @@ async def build(check_id: int, lang: str, text: str, risk: str, topic: str) -> W
     phones = [i.display for i in extract(text) if i.kind == "phone"]
     searched = domains + [f"@{n}" for n in names] + phones
 
-    def result(status, findings, queries=(), entry=None) -> WebCheck:
+    def result(status, findings, found: SearchOut | None = None) -> WebCheck:
         new_risk = _raise(risk, findings)
         if any(f.level in ("high", "medium") for f in findings):
             summary = web_texts.t("summary_found", lang)
@@ -414,8 +528,12 @@ async def build(check_id: int, lang: str, text: str, risk: str, topic: str) -> W
             summary=summary,
             findings=sorted(findings, key=lambda f: order[f.level]),
             searched=searched,
-            search_queries=list(queries),
-            search_entry_point_html=entry,
+            search_queries=list(found.queries) if found else [],
+            search_entry_point_html=found.entry_html if found else None,
+            platforms=_platforms(found, findings, lang) if found else [],
+            conclusion=found.conclusion if found else None,
+            advice=found.advice if found else None,
+            suggested_reply=found.reply if found else None,
         )
 
     if topic == "not_job" or (not searched and len(text.strip()) < 60):
@@ -435,10 +553,10 @@ async def build(check_id: int, lang: str, text: str, risk: str, topic: str) -> W
             else None
         )
         free_res = await free
-        status, queries, entry, found = "partial", [], None, []
+        status, found = "partial", None
         if search is not None:
             try:
-                found, queries, entry = await search
+                found = await search
                 status = "done"
             except (LLMError, TimeoutError) as exc:
                 log.info("web search unavailable: %s", exc)
@@ -453,8 +571,8 @@ async def build(check_id: int, lang: str, text: str, risk: str, topic: str) -> W
         elif isinstance(r, Exception):
             log.info("free web check failed: %s", type(r).__name__)
     log.info("web check: %d domains, %d names, %d phones, %d findings, %s", len(domains), len(names), len(phones),
-             len(findings) + len(found), status)  # fmt: skip
-    return result(status, findings + found, queries, entry)
+             len(findings) + len(found.findings if found else []), status)  # fmt: skip
+    return result(status, findings + (found.findings if found else []), found)
 
 
 _locks: dict[tuple[int, str], asyncio.Lock] = {}

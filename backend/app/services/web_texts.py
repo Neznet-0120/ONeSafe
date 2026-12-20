@@ -72,3 +72,25 @@ COUNT = {
 def t(key: str, lang: str, **kw) -> str:
     table = T[key]
     return (table.get(lang) or table["ru"]).format(**kw)
+
+
+# Where we look. Proper names stay as they are; groups are translated.
+PLATFORM_NAMES: dict[str, dict[str, str] | str] = {
+    "instagram": "Instagram",
+    "facebook": "Facebook",
+    "vk": "VK",
+    "ok": "Одноклассники",
+    "telegram": "Telegram",
+    "tiktok": "TikTok",
+    "youtube": "YouTube",
+    "reviews": {"ru": "отзывы о работодателях", "tg": "шарҳҳо дар бораи корфармоён", "en": "employer reviews"},
+    "registry": {"ru": "реестры компаний", "tg": "феҳристи ширкатҳо", "en": "company registries"},
+    "jobs": {"ru": "сайты вакансий", "tg": "сайтҳои ҷои кор", "en": "job sites"},
+    "maps": {"ru": "карты и справочники", "tg": "харитаҳо ва маълумотномаҳо", "en": "maps and directories"},
+    "web": {"ru": "другие сайты", "tg": "дигар сайтҳо", "en": "other websites"},
+}
+
+
+def platform_name(key: str, lang: str) -> str:
+    v = PLATFORM_NAMES.get(key, key)
+    return v if isinstance(v, str) else (v.get(lang) or v["ru"])

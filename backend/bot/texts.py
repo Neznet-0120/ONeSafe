@@ -104,6 +104,23 @@ T: dict[str, dict[str, str]] = {
     "risk_word_high": {"tg": "БАЛАНД", "ru": "ВЫСОКИЙ", "en": "HIGH"},
     "risk_word_medium": {"tg": "МИЁНА", "ru": "СРЕДНИЙ", "en": "MEDIUM"},
     "web_searched": {"tg": "Санҷидам: {what}", "ru": "Проверил: {what}", "en": "Checked: {what}"},
+    "web_where": {
+        "tg": "🌐 <b>Дар куҷо ҷустам:</b> {where}",
+        "ru": "🌐 <b>Где искал:</b> {where}",
+        "en": "🌐 <b>Where I looked:</b> {where}",
+    },
+    "web_found_on": {"tg": "{name} — {n}", "ru": "{name} — {n}", "en": "{name} — {n}"},
+    "web_found_title": {"tg": "📌 <b>Чӣ ёфтам:</b>", "ru": "📌 <b>Что нашёл:</b>", "en": "📌 <b>What I found:</b>"},
+    "web_advice": {
+        "tg": "💡 <b>Маслиҳат:</b> {text}",
+        "ru": "💡 <b>Совет:</b> {text}",
+        "en": "💡 <b>Advice:</b> {text}",
+    },
+    "web_reply": {
+        "tg": "✍️ <b>Ба миёнарав чӣ нависед</b> (пахш кунед — нусха мешавад):",
+        "ru": "✍️ <b>Что написать посреднику</b> (нажмите — скопируется):",
+        "en": "✍️ <b>What to write to the recruiter</b> (tap to copy):",
+    },
     "head_not_job": {
         "tg": "ℹ️ <b>ИН ЭЪЛОНИ КОР НЕСТ</b>",
         "ru": "ℹ️ <b>ЭТО НЕ ВАКАНСИЯ</b>",

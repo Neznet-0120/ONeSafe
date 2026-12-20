@@ -482,6 +482,13 @@ def test_web_followup_after_verdict(client, monkeypatch):
             summary="Найдены тревожные сведения.",
             findings=[f],
             searched=["+992 ••• 66 72"],
+            platforms=[
+                webcheck.WebPlatform(platform="web", name="другие сайты", found=1),
+                webcheck.WebPlatform(platform="instagram", name="Instagram", found=0),
+            ],
+            conclusion="Есть жалобы на этот номер.",
+            advice="Не платите.",
+            suggested_reply="Пришлите <договор>.",
         )
 
     monkeypatch.setattr(webcheck, "build", fake_build)
@@ -492,6 +499,8 @@ def test_web_followup_after_verdict(client, monkeypatch):
     web = texts[-1]
     assert web.startswith(t("web_title", "tg")) and "&lt;номер&gt;" in web
     assert '<a href="https://forum.example/t/1">forum.example</a>' in web
+    assert "<b>Есть жалобы на этот номер.</b>" in web and "другие сайты — 1, Instagram" in web
+    assert "<code>Пришлите &lt;договор&gt;.</code>" in web and "Не платите." in web
     assert bot.history[bot.uid(44)][0][-1]["text"].startswith("[Проверка в интернете")
 
 

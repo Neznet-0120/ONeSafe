@@ -93,6 +93,8 @@ class Settings:
     # Web search: Tavily (free 1000 searches / month) + Gemini reads the results; without the key — Gemini's own
     # Google Search grounding (works only on a paid Gemini plan).
     TAVILY_API_KEY: str = field(default_factory=lambda: _env("TAVILY_API_KEY", ""))
+    # Searches per check (1 Tavily credit each): the web, social networks, reviews/registries — main subject first.
+    WEB_MAX_SEARCHES: int = field(default_factory=lambda: int(_env("WEB_MAX_SEARCHES", "5")))
     AGENCIES_PATH: Path = field(default_factory=lambda: _path(_env("AGENCIES_PATH", "./data/agencies.json")))
     # Partner API for banks / authorities: "name:key,name2:key2". Empty = partner API off.
     PARTNER_KEYS: dict[str, str] = field(

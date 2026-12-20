@@ -474,6 +474,16 @@ class ChatOut(BaseModel):
 class WebSource(BaseModel):
     title: str  # usually the site's domain
     url: str
+    platform: str = (
+        "web"  # instagram / facebook / vk / ok / telegram / tiktok / youtube / reviews / registry / jobs / maps / web
+    )
+    platform_name: str = ""  # localized, e.g. "Instagram", "отзывы о работодателях"
+
+
+class WebPlatform(BaseModel):
+    platform: str
+    name: str  # localized
+    found: int  # how many found pages about this offer (0 = searched, nothing relevant)
 
 
 class WebFinding(BaseModel):
@@ -496,3 +506,7 @@ class WebCheck(BaseModel):
     searched: list[str] = []  # what was looked up: sites, @names, phones (cards never)
     search_queries: list[str] = []  # Google queries; show them as links (Google Search grounding terms)
     search_entry_point_html: str | None = None  # Google's search-suggestions chip, to render as is in the app
+    platforms: list[WebPlatform] = []  # where we looked and what was found there
+    conclusion: str | None = None  # the model's conclusion from the found pages
+    advice: str | None = None  # what to do next
+    suggested_reply: str | None = None  # what to write to the recruiter, taking the findings into account

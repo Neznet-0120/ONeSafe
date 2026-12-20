@@ -198,6 +198,8 @@ def load_env() -> None:
         if "=" in line and not line.lstrip().startswith("#"):
             k, v = line.split("=", 1)
             os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+    if not os.environ.get("ELEVENLABS_API_KEY") and os.environ.get("EVENLABS_API_KEY"):  # a common typo
+        os.environ["ELEVENLABS_API_KEY"] = os.environ["EVENLABS_API_KEY"]
 
 
 async def run(folder: Path, only: set[str] | None) -> list[Row]:

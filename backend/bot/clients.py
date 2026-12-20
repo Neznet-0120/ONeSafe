@@ -140,6 +140,9 @@ class OneSafeApi:
     async def identifier(self, client_id: str, lang: str, value: str) -> dict:
         return await self._req("GET", "/api/identifier", client_id, params={"value": value, "lang": lang})
 
+    async def web(self, client_id: str, lang: str, check_id: int) -> dict:
+        return await self._req("POST", f"/api/checks/{check_id}/web", client_id, params={"lang": lang})
+
     async def chat(self, client_id: str, lang: str, messages: list[dict]) -> dict:
         return await self._req("POST", "/api/chat", client_id, json={"messages": messages, "lang": lang})
 

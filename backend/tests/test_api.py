@@ -522,3 +522,63 @@ def test_failed_save_leaves_no_half_written_check(client, monkeypatch):
         client.post("/api/check", data={"text": "Работа в Москве, предоплата 3000 сомони", "lang": "ru"}).status_code
         == 200
     )
+
+
+RENT = (
+    "2-комн. квартира, 5 этаж, 47м², 46 мкр. Душанбе. 3 000 с. в месяц. Новый ремонт. "
+    "Предоплата: 1 месяц. Залог: есть. Животные: запрещены."
+)
+
+
+def test_rent_listing_from_model_is_not_a_job(client, monkeypatch):
+    from app.services import analyzer
+
+    async def fake_llm(text, lang, chunks, image, mime):
+        return Analysis(
+            risk_level="unknown",
+            summary="Это объявление об аренде квартиры, а не предложение работы.",
+            red_flags=[],
+            questions=[],
+            suggested_reply="",
+            topic="not_job",
+            extracted_text=RENT,
+        )
+
+    monkeypatch.setattr(analyzer, "llm_analyze", fake_llm)
+    d = client.post(
+        "/api/check",
+        data={"text": "что это?", "lang": "ru"},
+        files={"image": ("p.jpg", b"\xff\xd8\xff" + bytes(99), "image/jpeg")},
+    ).json()
+    assert d["topic"] == "not_job" and d["risk_level"] == "unknown"
+    assert d["red_flags"] == []  # «Предоплата: 1 месяц» in a rent listing is not a job-scam flag
+    assert d["summary"].startswith("Это объявление об аренде") and d["questions"] == [] and d["scheme_type"] is None
+
+
+def test_rent_listing_without_llm_is_not_a_job(client):
+    d = client.post("/api/check", data={"text": RENT, "lang": "ru"}).json()
+    assert d["topic"] == "not_job" and d["risk_level"] == "unknown" and d["red_flags"] == []
+    from app.services import texts
+
+    assert d["summary"] == texts.NOT_JOB_SUMMARY["ru"]
+
+
+def test_job_with_housing_words_is_still_a_job(client):
+    text = "Работа в Москве на стройке, жильё (комната) бесплатно, предоплата 3000 сомони на карту за оформление."
+    d = client.post("/api/check", data={"text": text, "lang": "ru"}).json()
+    assert d["topic"] == "job" and d["risk_level"] in ("medium", "high")
+
+
+@pytest.mark.parametrize(
+    ("text", "flagged"),
+    [
+        ("Работа на складе в Казани, без предоплаты, договор до выезда.", False),
+        ("Работа на складе в Казани. Предоплата: нет. Договор до выезда.", False),
+        ("Работа на складе в Казани, нужна предоплата за оформление.", True),
+    ],
+)
+def test_prepayment_negation(text, flagged):
+    from app.services.fallback import detect_flags
+
+    found, _ = detect_flags(text)
+    assert ("prepayment" in {c for c, _ in found}) is flagged

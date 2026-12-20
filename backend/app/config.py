@@ -37,12 +37,14 @@ def _env(name: str, default: str = "") -> str:
 class Settings:
     GEMINI_API_KEY: str = field(default_factory=lambda: _env("GEMINI_API_KEY"))
     GEMINI_API_KEY_BACKUP: str = field(default_factory=lambda: _env("GEMINI_API_KEY_BACKUP"))
-    LLM_MODEL: str = field(default_factory=lambda: _env("LLM_MODEL", "gemini-2.5-flash"))
-    # Comma-separated fallback chain, tried in order (e.g. "gemini-3.5-flash-lite,gemini-2.5-flash").
+    LLM_MODEL: str = field(default_factory=lambda: _env("LLM_MODEL", "gemini-3.5-flash-lite"))
+    # Comma-separated fallback chain, tried in order (e.g. "gemini-3.5-flash-lite,gemini-3.5-flash").
     # Empty = just LLM_MODEL.
     LLM_MODELS: list[str] = field(
         default_factory=lambda: [
-            m.strip() for m in (_env("LLM_MODELS") or _env("LLM_MODEL", "gemini-2.5-flash")).split(",") if m.strip()
+            m.strip()
+            for m in (_env("LLM_MODELS") or _env("LLM_MODEL", "gemini-3.5-flash-lite")).split(",")
+            if m.strip()
         ]
     )
     # How long an identical check reuses the previous analysis (keeps a demo stable).
@@ -67,6 +69,7 @@ class Settings:
     LEXICAL_THRESHOLD: float = field(default_factory=lambda: float(_env("LEXICAL_THRESHOLD", "0.55")))
 
     FRONTEND_DIR: Path = field(default_factory=lambda: _path(_env("FRONTEND_DIR", "../frontend")))
+    PITCH_DIR: Path = field(default_factory=lambda: _path(_env("PITCH_DIR", "../presentation")))
     CORS_ORIGINS: list[str] = field(
         default_factory=lambda: [
             o.strip() for o in _env("CORS_ORIGINS", "http://localhost:5500").split(",") if o.strip()
@@ -84,6 +87,15 @@ class Settings:
     LOOKUPS_WINDOW_DAYS: int = field(default_factory=lambda: int(_env("LOOKUPS_WINDOW_DAYS", "7")))
     LOOKUPS_KEEP_DAYS: int = field(default_factory=lambda: int(_env("LOOKUPS_KEEP_DAYS", "30")))
     # Licensed recruitment agencies (official list; empty until loaded with scripts/load_agencies.py).
+    # Internet check: Google Search through Gemini, domain age (RDAP / WHOIS), Telegram page, Safe Browsing.
+    WEB_CHECK_ENABLED: bool = field(default_factory=lambda: _env("WEB_CHECK_ENABLED", "1") not in ("0", "false", ""))
+    WEB_CHECK_TIMEOUT_S: float = field(default_factory=lambda: float(_env("WEB_CHECK_TIMEOUT_S", "40")))
+    SAFE_BROWSING_KEY: str = field(default_factory=lambda: _env("SAFE_BROWSING_KEY", ""))
+    # Web search: Tavily (free 1000 searches / month) + Gemini reads the results; without the key — Gemini's own
+    # Google Search grounding (works only on a paid Gemini plan).
+    TAVILY_API_KEY: str = field(default_factory=lambda: _env("TAVILY_API_KEY", ""))
+    # Searches per check (1 Tavily credit each): the web, social networks, reviews/registries — main subject first.
+    WEB_MAX_SEARCHES: int = field(default_factory=lambda: int(_env("WEB_MAX_SEARCHES", "5")))
     AGENCIES_PATH: Path = field(default_factory=lambda: _path(_env("AGENCIES_PATH", "./data/agencies.json")))
     # Partner API for banks / authorities: "name:key,name2:key2". Empty = partner API off.
     PARTNER_KEYS: dict[str, str] = field(

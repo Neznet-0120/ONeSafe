@@ -51,20 +51,23 @@
   </header>
 
   <main id="main" class="app-main" tabindex="-1">
-    <div class="state state-loading boot"><span class="spinner" aria-hidden="true"></span></div>
+    <div class="state state-loading boot"><img class="boot-logo" src="icons/icon.svg" alt="" width="72" height="72"></div>
   </main>
 
   <nav class="bottom-nav" id="bottom-nav" data-i18n-aria-label="nav.label">
+    <!-- Порядок элементов = порядок в боковой панели десктопа. На телефоне видны только 4 основных вкладки. -->
+    <span class="nav-group" data-i18n="nav.group_protect"></span>
     <a href="#/check" data-tab="check" data-icon="check"><span data-i18n="nav.check"></span></a>
-    <a href="#/sim" data-tab="sim" data-icon="sim"><span data-i18n="nav.sim"></span></a>
-    <a href="#/report" data-tab="report" data-icon="report"><span data-i18n="nav.report"></span></a>
-    <a href="#/more" data-tab="more" data-icon="more" class="nav-more"><span data-i18n="nav.more"></span></a>
-    <!-- на десктопе пункты «Ещё» показываются прямо в боковой панели -->
-    <a href="#/before" data-path="/before" data-icon="globe" class="nav-extra"><span data-i18n="more.before"></span></a>
     <a href="#/pay" data-path="/pay" data-icon="card" class="nav-extra"><span data-i18n="more.pay"></span></a>
+    <a href="#/sim" data-tab="sim" data-icon="sim"><span data-i18n="nav.sim"></span></a>
+    <span class="nav-group" data-i18n="nav.group_help"></span>
+    <a href="#/before" data-path="/before" data-icon="globe" class="nav-extra"><span data-i18n="more.before"></span></a>
+    <a href="#/report" data-tab="report" data-icon="report"><span data-i18n="nav.report"></span></a>
     <a href="#/help" data-path="/help" data-icon="help" class="nav-extra"><span data-i18n="more.help"></span></a>
+    <span class="nav-group" data-i18n="nav.group_system"></span>
     <a href="#/settings" data-path="/settings" data-icon="settings" class="nav-extra"><span data-i18n="more.settings"></span></a>
     <a href="#/privacy" data-path="/privacy" data-icon="lock" class="nav-extra"><span data-i18n="more.privacy"></span></a>
+    <a href="#/more" data-tab="more" data-icon="more" class="nav-more"><span data-i18n="nav.more"></span></a>
   </nav>
 </body>
 </html>

@@ -1,8 +1,8 @@
 // Service worker ONeSafe: кэширует только статику (HTML, CSS, JS, i18n, иконки) для офлайн-открытия.
 // Запросы к /api/ и /share-target НЕ кэшируются и НЕ перехватываются.
-// При изменении файлов меняйте версию кэша: onesafe-v7 → onesafe-v8.
+// При изменении файлов меняйте версию кэша: onesafe-v18 → onesafe-v19.
 
-const CACHE = 'onesafe-v10';
+const CACHE = 'onesafe-v18';
 
 const STATIC = [
   './',

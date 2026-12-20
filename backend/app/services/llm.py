@@ -242,6 +242,20 @@ class GeminiClient:
 
         return await self._over_models(run)
 
+    async def search(self, prompt: str, *, timeout: float | None = None) -> Any:
+        """Gemini with Google Search grounding. Returns the raw response (text + grounding_metadata)."""
+        from google.genai import types
+
+        async def run(model: str) -> Any:
+            config = self._config(model=model, system=None, schema=None, temperature=0.0)
+            config = config.model_copy(update={"tools": [types.Tool(google_search=types.GoogleSearch())]})
+            resp = await self._call("generate_content", model=model, contents=[prompt], config=config, timeout=timeout)
+            if not (getattr(resp, "text", None) or "").strip():
+                raise LLMError("empty search answer", next_model=True)
+            return resp
+
+        return await self._over_models(run)
+
     async def embed(self, texts: Sequence[str], *, task_type: str = "SEMANTIC_SIMILARITY") -> list[np.ndarray]:
         """Unit-normalized float32 vectors. Batches of 100 (API limit)."""
         from google.genai import types

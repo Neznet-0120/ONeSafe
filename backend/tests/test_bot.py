@@ -22,7 +22,7 @@ SCAM = (
 JPEG = b"\xff\xd8\xff\xe0" + bytes(200)
 OGG = b"OggS" + bytes(200)
 _ids = itertools.count(1)
-CHECKING = {t("checking", lang) for lang in ("tg", "ru", "en")}
+CHECKING = {t(k, lang) for k in ("checking", "web_checking") for lang in ("tg", "ru", "en")}
 
 
 class FakeTelegram:
@@ -456,3 +456,56 @@ def test_chat_endpoint_down_falls_back_to_check(client):
     run(bot, msg(user=43, text="кор ҳаст?"))
     assert fake.texts()[-1]  # answered with a check result instead of silence
     assert fake.texts()[-1] != t("unavailable", "tg")
+
+
+def test_not_job_message():
+    res = {"check_id": 5, "risk_level": "unknown", "topic": "not_job", "summary": "Это аренда <квартиры>."}
+    text, markup = fmt.check_message(res, "ru")
+    assert text.startswith(t("head_not_job", "ru")) and "&lt;квартиры&gt;" in text
+    assert t("not_job_tips", "ru") in text and markup is None
+    assert t("head_unknown", "ru") not in text
+
+
+def test_web_followup_after_verdict(client, monkeypatch):
+    from app.schemas import WebFinding, WebSource
+    from app.services import webcheck
+
+    async def fake_build(check_id, lang, text, risk, topic):
+        src = [WebSource(title="forum.example", url="https://forum.example/t/1")]
+        f = WebFinding(kind="web", level="high", text="Жалобы на этот <номер>", sources=src)
+        return webcheck.WebCheck(
+            check_id=check_id,
+            created_at="x",
+            status="done",
+            risk_level="high",
+            raised=risk != "high",
+            summary="Найдены тревожные сведения.",
+            findings=[f],
+            searched=["+992 ••• 66 72"],
+            platforms=[
+                webcheck.WebPlatform(platform="web", name="другие сайты", found=1),
+                webcheck.WebPlatform(platform="instagram", name="Instagram", found=0),
+            ],
+            conclusion="Есть жалобы на этот номер.",
+            advice="Не платите.",
+            suggested_reply="Пришлите <договор>.",
+        )
+
+    monkeypatch.setattr(webcheck, "build", fake_build)
+    bot, fake = make_bot(client)
+    run(bot, msg(user=44, text=SCAM.format(phone="+992 93 555 66 72")))
+    texts = fake.texts()
+    assert texts[-2].startswith("🔴")  # the verdict first
+    web = texts[-1]
+    assert web.startswith(t("web_title", "tg")) and "&lt;номер&gt;" in web
+    assert '<a href="https://forum.example/t/1">forum.example</a>' in web
+    assert "<b>Есть жалобы на этот номер.</b>" in web and "другие сайты — 1, Instagram" in web
+    assert "<code>Пришлите &lt;договор&gt;.</code>" in web and "Не платите." in web
+    assert bot.history[bot.uid(44)][0][-1]["text"].startswith("[Проверка в интернете")
+
+
+def test_web_followup_hidden_when_nothing_found(client):
+    bot, fake = make_bot(client)  # tests: no LLM → search unavailable, no sites or @names → nothing to show
+    run(bot, msg(user=45, text=SCAM.format(phone="+992 93 555 66 73")))
+    assert fake.texts()[-1].startswith("🔴")
+    assert any(m == "deleteMessage" for m, _ in fake.calls)

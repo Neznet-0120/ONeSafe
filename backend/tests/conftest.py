@@ -10,6 +10,8 @@ os.environ.update(
         "DB_PATH": str(Path(_tmp) / "test.db"),
         "LLM_DISABLED": "1",
         "GEMINI_API_KEY": "",
+        "TAVILY_API_KEY": "",  # never reach real services from tests, whatever .env holds
+        "SAFE_BROWSING_KEY": "",
         "ADMIN_PASSWORD": "test-pass",
         "HASH_SALT": "test-salt",
         "FRONTEND_DIR": str(Path(_tmp) / "no-frontend"),

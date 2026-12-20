@@ -15,8 +15,8 @@ from typing import Literal
 from pydantic import BaseModel
 
 from app.config import settings
-from app.schemas import ChatOut, ChatTurn
-from app.services import texts
+from app.schemas import ChatOut, ChatTurn, CheckResult
+from app.services import analyzer, texts
 from app.services.countries import agreement_countries_text
 from app.services.extractor import CARD_RE, PHONE_RE
 from app.services.llm import LLMError, llm
@@ -25,6 +25,9 @@ log = logging.getLogger("onesafe.chat")
 
 MAX_REPLY = 600
 MAX_TURN_CHARS = 2000
+DIRECT_CHECK = 300  # a message this long is an ad, not small talk: no chat call, straight to the check
+# A message that is only a phone / card / @name / t.me link → number lookup, not a full check.
+IDENT_RE = re.compile(r"[\d\s+()\-]{9,25}|@[A-Za-z][A-Za-z0-9_]{3,31}|(https?://)?t\.me/[A-Za-z0-9_/]+")
 RX = re.IGNORECASE | re.UNICODE
 
 
@@ -118,7 +121,40 @@ TEMPLATES = {
         "ru": "Сейчас проверю.",
         "en": "Checking it now.",
     },
+    "checked": {
+        "tg": "Санҷидам. Натиҷа:",
+        "ru": "Проверил. Вот результат:",
+        "en": "Checked. Here is the result:",
+    },
+    "number_checked": {
+        "tg": "Ин рақамро дар базаи шикоятҳо санҷидам:",
+        "ru": "Проверил этот номер по базе жалоб:",
+        "en": "I looked this number up in the complaints base:",
+    },
 }
+
+
+def looks_like_identifier(text: str) -> bool:
+    t = text.strip()
+    if not IDENT_RE.fullmatch(t):
+        return False
+    if t.startswith("@") or "t.me/" in t:
+        return True
+    return sum(c.isdigit() for c in t) >= 9  # phone or card
+
+
+def check_note(res: CheckResult | dict) -> str:
+    """A check result as one bot turn of context, so "why is it dangerous?" gets a real answer."""
+    d = res.model_dump() if isinstance(res, CheckResult) else res
+    if d.get("topic") == "not_job" and (d.get("risk_level") or "unknown") == "unknown":
+        return f"[Проверка ONeSafe: это не предложение работы. {d.get('summary') or ''}]"[:1500]
+    note = f"[Проверка ONeSafe: риск {d.get('risk_level') or 'unknown'}"
+    if d.get("summary"):
+        note += f". {d['summary']}"
+    flags = ", ".join(f["title"] for f in (d.get("red_flags") or [])[:5])
+    if flags:
+        note += f". Признаки: {flags}"
+    return note[:1500] + "]"
 
 
 def detect_lang(text: str, default: str) -> str:
@@ -166,6 +202,20 @@ def rules_reply(messages: list[ChatTurn], lang: str) -> ChatOut:
 # ---------------------------------------------------------------- LLM
 
 
+async def expand_checks(messages: list[ChatTurn]) -> list[ChatTurn]:
+    """Bot turns that carry check_id get the saved verdict as their text (ids the server does not know are dropped)."""
+    out: list[ChatTurn] = []
+    for m in messages:
+        if m.check_id is None:
+            out.append(m)
+            continue
+        res = await analyzer.get_check(m.check_id) if m.role == "bot" else None
+        text = check_note(res) if res else m.text.strip()
+        if text:
+            out.append(ChatTurn(role=m.role, text=text))
+    return out
+
+
 def _contents(messages: list[ChatTurn]) -> list[dict]:
     turns = list(messages)
     while turns and turns[0].role != "user":  # Gemini wants the user first
@@ -189,7 +239,21 @@ async def llm_reply(messages: list[ChatTurn], lang: str) -> ChatOut:
     return ChatOut(intent=out.intent, reply=reply, reply_lang=out.reply_lang, ad_text=ad_text, fallback=False)
 
 
+def shortcut(messages: list[ChatTurn], lang: str) -> ChatOut | None:
+    """No chat call needed: a bare number → lookup; a long text → full check."""
+    text = messages[-1].text.strip()
+    rl = detect_lang(text, lang)
+    if looks_like_identifier(text):
+        return ChatOut(intent="number", reply=TEMPLATES["checking"][rl], reply_lang=rl, value=text)
+    if len(text) >= DIRECT_CHECK:
+        return ChatOut(intent="check", reply=TEMPLATES["checking"][rl], reply_lang=rl, ad_text=text)
+    return None
+
+
 async def reply(messages: list[ChatTurn], lang: str) -> ChatOut:
+    if out := shortcut(messages, lang):
+        return out
+    messages = await expand_checks(messages)
     if llm.available:
         try:
             return await llm_reply(messages, lang)

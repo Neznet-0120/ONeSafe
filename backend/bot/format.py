@@ -54,6 +54,12 @@ def check_message(res: dict, lang: str, transcript: str | None = None) -> tuple[
     parts: list[str] = []
     if transcript:
         parts.append(f"{t('heard', lang)} «{escape(short(transcript, 300))}»")
+    if res.get("topic") == "not_job" and risk == "unknown":
+        parts.append(t("head_not_job", lang))
+        if res.get("summary"):
+            parts.append(escape(short(res["summary"])))
+        parts.append(t("not_job_tips", lang))
+        return "\n\n".join(parts), None
     parts.append(t(f"head_{risk}", lang))
 
     summary = short(res.get("summary"))
@@ -111,6 +117,50 @@ def signal_lines(signals: list[dict], *, skip: tuple[str, ...] = (), limit: int 
         if len(out) == limit:
             break
     return out
+
+
+SOCIAL_PLATFORMS = ("instagram", "facebook", "vk", "ok", "telegram", "tiktok", "youtube")
+
+
+def _link_label(src: dict) -> str:
+    """Social networks by name ("Instagram"), other pages by their site ("antijob.net")."""
+    return src.get("platform_name") or src["title"] if src.get("platform") in SOCIAL_PLATFORMS else src["title"]
+
+
+def web_message(res: dict, lang: str) -> str:
+    """Internet check: raised risk, conclusion, where we looked, findings with links, advice, reply to copy."""
+    parts = [t("web_title", lang)]
+    risk = res.get("risk_level") or "unknown"
+    if res.get("raised") and risk in ("high", "medium"):
+        parts.append(t("web_raised", lang, icon=RISK_ICON[risk], word=t(f"risk_word_{risk}", lang)))
+    parts.append(f"<b>{escape(res.get('conclusion') or res.get('summary') or '')}</b>")
+    platforms = res.get("platforms") or []
+    if platforms:
+        where = ", ".join(
+            escape(t("web_found_on", lang, name=p["name"], n=p["found"]) if p.get("found") else p["name"])
+            for p in platforms
+        )
+        parts.append(t("web_where", lang, where=where))
+    findings = (res.get("findings") or [])[:6]
+    if findings:
+        parts.append(t("web_found_title", lang))
+    for f in findings:
+        line = f"{SIGNAL_ICON.get(f['level'], '•')} {escape(short(f['text'], 300))}"
+        links = [
+            f'<a href="{escape(s["url"], quote=True)}">{escape(_link_label(s))}</a>'
+            for s in (f.get("sources") or [])[:2]
+            if str(s.get("url", "")).startswith(("https://", "http://"))
+        ]
+        if links:
+            line += "\n   ↳ " + ", ".join(links)
+        parts.append(line)
+    if res.get("advice"):
+        parts.append(t("web_advice", lang, text=escape(res["advice"])))
+    if res.get("suggested_reply"):
+        parts.append(f"{t('web_reply', lang)}\n<code>{escape(res['suggested_reply'])}</code>")
+    if res.get("searched"):
+        parts.append(f"<i>{escape(t('web_searched', lang, what=', '.join(res['searched'][:5])))}</i>")
+    return "\n\n".join(p for p in parts if p)
 
 
 def identifier_message(info: dict, lang: str) -> str:

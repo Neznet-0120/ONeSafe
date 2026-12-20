@@ -86,6 +86,54 @@ T: dict[str, dict[str, str]] = {
         "ru": "⚪ <b>МАЛО ДАННЫХ</b>\nПришлите полный текст объявления или его фото.",
         "en": "⚪ <b>NOT ENOUGH INFO</b>\nSend the full text of the offer or a photo of it.",
     },
+    "web_checking": {
+        "tg": "🔎 Дар интернет месанҷам… (то 30 сония)",
+        "ru": "🔎 Проверяю в интернете… (до 30 секунд)",
+        "en": "🔎 Checking online… (up to 30 seconds)",
+    },
+    "web_title": {
+        "tg": "🔎 <b>Санҷиш дар интернет</b>",
+        "ru": "🔎 <b>Проверка в интернете</b>",
+        "en": "🔎 <b>Online check</b>",
+    },
+    "web_raised": {
+        "tg": "⬆️ Хатар баланд шуд: {icon} <b>{word}</b>",
+        "ru": "⬆️ Риск повышен: {icon} <b>{word}</b>",
+        "en": "⬆️ Risk raised: {icon} <b>{word}</b>",
+    },
+    "risk_word_high": {"tg": "БАЛАНД", "ru": "ВЫСОКИЙ", "en": "HIGH"},
+    "risk_word_medium": {"tg": "МИЁНА", "ru": "СРЕДНИЙ", "en": "MEDIUM"},
+    "web_searched": {"tg": "Санҷидам: {what}", "ru": "Проверил: {what}", "en": "Checked: {what}"},
+    "web_where": {
+        "tg": "🌐 <b>Дар куҷо ҷустам:</b> {where}",
+        "ru": "🌐 <b>Где искал:</b> {where}",
+        "en": "🌐 <b>Where I looked:</b> {where}",
+    },
+    "web_found_on": {"tg": "{name} — {n}", "ru": "{name} — {n}", "en": "{name} — {n}"},
+    "web_found_title": {"tg": "📌 <b>Чӣ ёфтам:</b>", "ru": "📌 <b>Что нашёл:</b>", "en": "📌 <b>What I found:</b>"},
+    "web_advice": {
+        "tg": "💡 <b>Маслиҳат:</b> {text}",
+        "ru": "💡 <b>Совет:</b> {text}",
+        "en": "💡 <b>Advice:</b> {text}",
+    },
+    "web_reply": {
+        "tg": "✍️ <b>Ба миёнарав чӣ нависед</b> (пахш кунед — нусха мешавад):",
+        "ru": "✍️ <b>Что написать посреднику</b> (нажмите — скопируется):",
+        "en": "✍️ <b>What to write to the recruiter</b> (tap to copy):",
+    },
+    "head_not_job": {
+        "tg": "ℹ️ <b>ИН ЭЪЛОНИ КОР НЕСТ</b>",
+        "ru": "ℹ️ <b>ЭТО НЕ ВАКАНСИЯ</b>",
+        "en": "ℹ️ <b>THIS IS NOT A JOB OFFER</b>",
+    },
+    "not_job_tips": {
+        "tg": "💡 Ба одамони ношинос пешакӣ пул нафиристед: аввал вохӯрӣ, ҳуҷҷатҳо ва шартнома.\n"
+        "Агар ба Шумо кор пешниҳод кунанд — матн ё скриншоташро фиристед, месанҷам.",
+        "ru": "💡 Не переводите деньги незнакомым людям заранее: сначала встреча, документы и договор.\n"
+        "Если вам предлагают работу — пришлите её текст или скриншот, я проверю.",
+        "en": "💡 Do not send money to strangers in advance: first meet, see documents, sign an agreement.\n"
+        "If someone offers you a job, send me its text or a screenshot and I will check it.",
+    },
     "why": {"tg": "⚠️ <b>Чаро:</b>", "ru": "⚠️ <b>Почему:</b>", "en": "⚠️ <b>Why:</b>"},
     "todo": {"tg": "✅ <b>Чӣ кор кунед:</b>", "ru": "✅ <b>Что делать:</b>", "en": "✅ <b>What to do:</b>"},
     "complaints": {

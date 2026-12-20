@@ -23,7 +23,7 @@ MONEY = r"(?:\d[\d\s.,]*\s*(?:сомон|сом\b|смн|руб|р\.|₽|\$|usd|
 
 FLAG_PATTERNS: dict[str, list[re.Pattern]] = {
     "prepayment": _rx(
-        r"предоплат",
+        r"(?<!без )(?<!нет )(?<!no )предоплат(?!\w*\s*[:\-–—]?\s*(?:нет|не (?:нужн|требу)))",
         r"оплат\w* (?:за|сразу|вперед|вперёд)",
         r"плат\w* за (?:оформлени|визу|билет|документ|приглашени|мест|работу|трудоустройств|патент)",
         r"(?:перевед|перевод|скин|отправ)\w*.{0,30}на (?:карт|номер|счёт|счет|кошел)",
@@ -257,6 +257,28 @@ def build_questions(codes: list[str], lang: str, n: int = 4) -> list[str]:
         if k not in keys:
             keys.append(k)
     return [texts.question(k, lang) for k in keys[: max(3, min(n, 5))]]
+
+
+# Not a job offer: housing, sales, services. Only used when there is no word about work at all.
+NOT_JOB_RX = re.compile(
+    r"квартир|комнат|\d[\s-]*комн|сда[её]тся|сдаю|сниму|аренд|посуточн|ипотек|новостро|недвижимост|"
+    r"продаю|прода[её]тся|продам|куплю|б/у|в рассрочку|автомобил|пробег|"
+    r"хона(?:и)? иҷора|иҷора|ба иҷора|фурӯш|мефурӯшам|мехарам|ҳуҷра|"
+    r"for rent|for sale|apartment|bedroom|flat to let",
+    re.IGNORECASE | re.UNICODE,
+)
+JOB_RX = re.compile(
+    r"ваканс|работ|рабоч|зарплат|оклад|трудоустр|вахт|смен[аы]|разнорабоч|грузчик|"
+    r"\bкор(?:и|ҳо|ро|ӣ|ёб\w*)?\b|маош|музд|корфармо|"
+    r"\bjob|\bwork|salary|hiring|vacanc|employ",
+    re.IGNORECASE | re.UNICODE,
+)
+
+
+def detect_topic(text: str) -> str:
+    """'not_job' for a rent / sale listing that says nothing about work, else 'job'."""
+    t = text or ""
+    return "not_job" if NOT_JOB_RX.search(t) and not JOB_RX.search(t) else "job"
 
 
 def analyze(text: str, lang: str, *, has_identifiers: bool = False, legal_label=None) -> Analysis:

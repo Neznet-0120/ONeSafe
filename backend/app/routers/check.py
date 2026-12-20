@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.responses import RedirectResponse
 from starlette.datastructures import UploadFile as StarletteUpload
 
 from app.config import settings
 from app.deps import client_ip, limiter, norm_lang, rate_limit, read_audio, read_image
 from app.errors import ApiError
-from app.schemas import CheckResult
+from app.schemas import CheckResult, WebCheck
+from app.services import webcheck
 from app.services.analyzer import get_check, run_check
 from app.services.llm import LLMError, llm
 
@@ -54,6 +55,22 @@ async def get_check_result(check_id: int):
     result = await get_check(check_id)
     if result is None:
         raise ApiError(404, "not_found")
+    return result
+
+
+@router.post(
+    "/api/checks/{check_id}/web",
+    response_model=WebCheck,
+    dependencies=[Depends(rate_limit("web", 10))],
+    summary="Internet check of a saved check: Google search, site age, Telegram page (cached per check and language)",
+)
+async def web_check(request: Request, check_id: int, lang: str | None = Query(None)):
+    lang = norm_lang(lang or request.cookies.get("lang"))
+    if not settings.WEB_CHECK_ENABLED:
+        raise ApiError(503, "ai_unavailable", lang=lang)
+    result = await webcheck.get_or_run(check_id, lang)
+    if result is None:
+        raise ApiError(404, "not_found", lang=lang)
     return result
 
 

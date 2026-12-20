@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
@@ -149,6 +150,15 @@ app.include_router(sim.router)
 app.include_router(chat.router)
 app.include_router(countries.router)
 app.include_router(admin.router)
+
+# Pitch deck for the jury, a single static page at /pitch/ (before the catch-all frontend mount).
+if (settings.PITCH_DIR / "index.html").exists():
+
+    @app.get("/pitch", include_in_schema=False)
+    async def pitch_redirect() -> RedirectResponse:
+        return RedirectResponse("/pitch/", status_code=308)
+
+    app.mount("/pitch", StaticFiles(directory=settings.PITCH_DIR, html=True), name="pitch")
 
 # Static frontend — ONLY at the very end, otherwise it would swallow /api and /share-target.
 if settings.FRONTEND_DIR.is_dir() and (settings.FRONTEND_DIR / "index.html").exists():

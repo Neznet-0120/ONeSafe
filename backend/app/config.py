@@ -37,12 +37,14 @@ def _env(name: str, default: str = "") -> str:
 class Settings:
     GEMINI_API_KEY: str = field(default_factory=lambda: _env("GEMINI_API_KEY"))
     GEMINI_API_KEY_BACKUP: str = field(default_factory=lambda: _env("GEMINI_API_KEY_BACKUP"))
-    LLM_MODEL: str = field(default_factory=lambda: _env("LLM_MODEL", "gemini-2.5-flash"))
-    # Comma-separated fallback chain, tried in order (e.g. "gemini-3.5-flash-lite,gemini-2.5-flash").
+    LLM_MODEL: str = field(default_factory=lambda: _env("LLM_MODEL", "gemini-3.5-flash-lite"))
+    # Comma-separated fallback chain, tried in order (e.g. "gemini-3.5-flash-lite,gemini-3.5-flash").
     # Empty = just LLM_MODEL.
     LLM_MODELS: list[str] = field(
         default_factory=lambda: [
-            m.strip() for m in (_env("LLM_MODELS") or _env("LLM_MODEL", "gemini-2.5-flash")).split(",") if m.strip()
+            m.strip()
+            for m in (_env("LLM_MODELS") or _env("LLM_MODEL", "gemini-3.5-flash-lite")).split(",")
+            if m.strip()
         ]
     )
     # How long an identical check reuses the previous analysis (keeps a demo stable).

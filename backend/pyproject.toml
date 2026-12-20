@@ -21,6 +21,7 @@ ignore = [
 "app/services/fallback.py" = ["E501"]
 "app/services/simulator.py" = ["E501"]
 "bot/texts.py" = ["E501"]
+"scripts/asr_compare.py" = ["E402", "E501"]  # the transcription prompt is text
 
 [tool.ruff.lint.isort]
 known-first-party = ["app", "bot", "scripts"]

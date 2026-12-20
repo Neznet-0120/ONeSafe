@@ -17,3 +17,5 @@ OneDrive_*.zip
 !backend/README.md
 backend/tests/
 backend/test_gemini.py
+asr_samples
+**/asr_samples

@@ -110,7 +110,7 @@ ruff check . && ruff format --check .
 1. **Цифра точности для слайда.** `seed_ads.json` написан нами как демо-данные, а правила fallback отлажены на нём же — поэтому `eval.py --fallback-only` даёт 100 %, и **эта цифра ничего не значит**. Для слайда соберите 30–50 **реальных** объявлений (Telegram/WhatsApp/IMO-группы), добавьте их в `seed_ads.json` с честной пометкой `is_scam` и запустите `python scripts/eval.py` с ключом Gemini (на бесплатном тарифе ≈ 6 минут из-за `--rpm 8`).
 2. **Таджикские тексты** (флаги, вопросы, ответы, карточки стран, сценарии) — проверить носителем языка: `app/services/texts.py`, `data/countries.json`, `app/prompts/scenarios.json`.
 3. **Контакты «Помощь»** — телефоны не выдуманы, а оставлены пустыми: уточнить у IOM и вписать в `data/countries.json` → `common.contacts`.
-4. **Модели Gemini.** Цепочка `LLM_MODELS=gemini-3.5-flash-lite,gemini-2.5-flash` (без неё — одна `LLM_MODEL`, по умолчанию `gemini-2.5-flash`) и `gemini-embedding-001`. Меняется в `.env` без правки кода. Если меняется модель эмбеддингов или `EMBED_DIM` — перезапустите `load_legal.py` и `seed.py`.
+4. **Модели Gemini.** Цепочка `LLM_MODELS=gemini-3.5-flash-lite,gemini-3.5-flash` (без неё — одна `LLM_MODEL`, по умолчанию `gemini-3.5-flash-lite`; `gemini-2.5-*` для новых ключей уже недоступны — 404) и `gemini-embedding-001`. Меняется в `.env` без правки кода. Если меняется модель эмбеддингов или `EMBED_DIM` — перезапустите `load_legal.py` и `seed.py`.
 5. **Демо без интернета** — отрепетировать с `LLM_DISABLED=1`.
 
 ## Безопасность и приватность
